@@ -19,8 +19,9 @@ window.addEventListener('load', () => {
         <div class="modal-header" id="sim-modal-title">⚠ Not a Real Simulation</div>
         <div class="modal-body">
           <div id="sim-modal-text">
-            <div class="modal-message">This only plays back the compiled steps on screen, about 2 seconds per step. It does not run the hardware or MEDUSA's simulator (medusa.sim).</div>
-            <div class="modal-message">The timing is made up, and port positions are worked out from the layout, not read from the machine. Volumes, speeds and vessel capacities are not checked, so a program that finishes here may still fail on the machine.</div>
+            <div class="modal-message">On the interface hosted on the MEDUSA device, the simulation button triggers a real simulation that checks for vessel-overflow and connection errors, ensuring that no 'impossible' steps are executed on a real run.</div>
+            <div class="modal-message">This demo interface only plays back the compiled steps on screen, about 2 seconds per step. It does not run the hardware or MEDUSA's simulator (medusa.sim).</div>
+            <div class="modal-message">The timing is made up to reflect typical simulation behavior. Volumes, speeds and vessel capacities are not checked, so a program that finishes here may still fail on the machine.</div>
           </div>
           <div class="modal-actions">
             <button class="action-btn" id="sim-modal-cancel">Cancel</button>
