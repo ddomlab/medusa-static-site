@@ -17,6 +17,7 @@ npm test          # needs Playwright, see tests/demos.test.mjs
 ## What differs from the lab version
 
 - Simulate replays the compiled steps at two seconds each. It does not run `medusa.sim`.
+  A notice says so each time Simulate is pressed.
 - Start (a live run) is refused with a message.
 - Validation errors appear on the dashboard. In the lab they are only in the output log.
 - Validate accepts the gas and vacuum reservoirs sharing a pump port.

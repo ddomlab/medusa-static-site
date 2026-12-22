@@ -77,6 +77,13 @@ test('an edited program compiles and runs to the end', async () => {
 
   await app.locator('#steps-input').fill('8:10'); // one prompt and two transfers
   await app.locator('#sim-btn:enabled').click();
+  await app.locator('#sim-modal', { hasText: 'Not a Real Simulation' }).waitFor();
+  await page.screenshot({ path: 'tests/output/simulate-notice.png' });
+  await app.locator('#sim-modal-cancel').click();
+  await page.waitForTimeout(500);
+  assert.equal(await app.locator('#stat-label').innerText(), 'STOPPED');
+  await app.locator('#sim-btn:enabled').click();
+  await app.locator('#sim-modal-confirm').click();
   await app.locator('#continue-btn').click({ timeout: 15000 });
   await app.locator('#ports-line', { hasText: 'Valve:' }).waitFor({ timeout: 15000 });
   await app.locator('#conn-list', { hasText: 'Dye Stock' }).waitFor({ timeout: 15000 });
