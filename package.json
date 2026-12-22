@@ -1,0 +1,21 @@
+{
+  "name": "medusa-demos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/build.mjs && node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/red-hat-mono": "^5.3.1",
+    "@fontsource/roboto-mono": "^5.3.1",
+    "codemirror": "^5.65.16",
+    "dagre": "^0.8.5",
+    "fflate": "^0.8.4",
+    "js-yaml": "^4.1.0",
+    "pyodide": "^314.0.8",
+    "vis-network": "^10.3.1"
+  }
+}

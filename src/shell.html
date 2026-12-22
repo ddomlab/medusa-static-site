@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%TITLE% · MEDUSA demo</title>
+<style>
+  @font-face { font-family: 'Red Hat Mono'; font-weight: 300 700; font-display: swap; src: url(../lib/red-hat-mono.woff2) format('woff2'); }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 500 0.875rem/1.4 'Red Hat Mono', ui-monospace, monospace; background: #e6dcc3; color: #1f2a24; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.25rem; padding: 0.5rem 1rem; background: #264d3b; color: #e6dcc3; border-bottom: 6px solid #d97732; }
+  nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  nav a { padding: 0.35rem 0.7rem; color: #e6dcc3; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  nav a[aria-current] { background: #d97732; color: #1f2a24; font-weight: 700; }
+  p { margin: 0; }
+  header p { flex: 1 1 16rem; }
+  button { font: inherit; font-weight: 700; padding: 0.35rem 0.8rem; border: 0; background: #d97732; color: #1f2a24; cursor: pointer; }
+  header button { background: none; color: #f0a86a; border: 1px solid #f0a86a; }
+  :focus-visible { outline: 3px solid #e8bb56; outline-offset: 2px; }
+  iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
+  #narrow { display: none; padding: 2rem 1.25rem; }
+  #narrow button { margin-top: 1rem; }
+  @media (max-width: 899px) {
+    body:not(.anyway) iframe { display: none; }
+    body:not(.anyway) #narrow { display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="MEDUSA demos">%TABS%</nav>
+  <p>Demo with simulated data. Nothing here connects to the lab.</p>
+  <button id="reset" type="button">Reset demo</button>
+</header>
+<div id="narrow">
+  <p>This tool was designed for a lab workstation and needs a wide screen.</p>
+  <button id="anyway" type="button">Open it anyway</button>
+</div>
+<iframe title="%TITLE%" src="app.html"></iframe>
+<script>
+  document.getElementById('anyway').onclick = () => document.body.classList.add('anyway');
+  document.getElementById('reset').onclick = () => {
+    try { localStorage.removeItem('medusa-demo-files'); } catch {}
+    location.reload();
+  };
+</script>
+</body>
+</html>

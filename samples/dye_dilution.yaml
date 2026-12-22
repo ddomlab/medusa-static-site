@@ -1,0 +1,47 @@
+metadata:
+  name: Dye dilution series
+  graph_layout: demo_layout.json
+  transfer_order: replicate
+  pump_id: Pump
+  draw_speed: 1
+  dispense_speed: 1
+  clean_count: 0
+  rinse_source: rinse_solvent
+experiment:
+  - stage: add_water
+    at: 0h
+    actions:
+      - action: heat_stir
+        hotplate: Vial1
+        temp: 40
+        rpm: 400
+      - action: execute_treatment
+  - stage: add_dye
+    at: 15m
+    actions:
+      - action: manual_intervention
+        message: Check that the dye stock is topped up, then press Continue.
+      - action: execute_treatment
+  - stage: finish
+    at: 1h
+    actions:
+      - action: heat_stir
+        hotplate: Vial1
+        temp: 0
+        rpm: 0
+treatments:
+  - name: 25% dye
+    vials: [Vial1, Vial2]
+    stages:
+      - {stage: add_water, source: rinse_solvent, volume: 3}
+      - {stage: add_dye, source: Dye Stock, volume: 1}
+  - name: 50% dye
+    vials: [Vial3, Vial4]
+    stages:
+      - {stage: add_water, source: rinse_solvent, volume: 2}
+      - {stage: add_dye, source: Dye Stock, volume: 2}
+  - name: 75% dye
+    vials: [Vial5, Vial6]
+    stages:
+      - {stage: add_water, source: rinse_solvent, volume: 1}
+      - {stage: add_dye, source: Dye Stock, volume: 3}

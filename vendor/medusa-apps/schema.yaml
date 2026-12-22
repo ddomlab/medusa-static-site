@@ -1,0 +1,620 @@
+# medusa_yaml_schema.yaml
+# -------------------------
+# Machine-readable schema for the MEDUSA YAML experiment editor GUI.
+# Each field defines: type, visibility, default (if any), description,
+# and constraints (allowed values, units, etc.)
+#
+# Visibility flags:
+#   required  — must be set by the user; no default exists
+#   optional  — can be set; a sensible default is provided
+#   hidden    — valid in the YAML but not exposed in the GUI by default
+#
+# Types: string | int | float | bool | list<string> | enum
+
+# =============================================================================
+# TOP-LEVEL SECTIONS
+# =============================================================================
+sections:
+  - metadata
+  - experiment   # list of stages
+  - treatments   # list of treatments
+
+# =============================================================================
+# METADATA
+# =============================================================================
+metadata:
+  - field: name
+    type: string
+    visibility: required
+    description: "Human-readable experiment name."
+
+  - field: graph_layout
+    type: string
+    visibility: required
+    description: "Bare filename of the hardware graph JSON (e.g. 10Valve_6BlueValve.json), resolved against the MEDUSA graphs/ directory. Legacy config/-prefixed paths still load (the runner falls back to the basename)."
+
+  - field: log_file
+    type: string
+    visibility: optional
+    default: null
+    description: "Path to write the experiment log. If omitted, logs to stdout only."
+
+  - field: transfer_order
+    type: enum
+    visibility: optional
+    default: replicate
+    allowed_values:
+      - replicate
+      - treatment
+      - random
+    description: "Order in which vials are dosed during execute_treatment."
+
+  - field: notes
+    type: string
+    visibility: optional
+    default: null
+    description: "Free-text notes about this experiment. Not used by the interpreter."
+
+  # --- Transfer defaults (overridable at treatment level) ---
+
+  - field: pump_id
+    type: string
+    visibility: optional
+    default: "Pump"
+    section: ~         # no subsection heading; rendered directly under Transfer Defaults
+    description: "Node ID of the syringe pump in the graph."
+
+  - field: draw_speed
+    type: float
+    visibility: optional
+    default: 1.0
+    units: mL/s
+    section: ~
+    description: "Syringe draw speed."
+
+  - field: dispense_speed
+    type: float
+    visibility: optional
+    default: 1.0
+    units: mL/s
+    section: ~
+    description: "Syringe dispense speed."
+
+  - field: clean_count
+    type: int
+    visibility: optional
+    default: 3
+    section: ~
+    description: "Number of clean cycles after each transfer."
+
+  # --- Rinse (liquid rinse of needle/line) ---
+
+  - field: rinse
+    type: bool
+    visibility: optional
+    default: false
+    section: Rinse
+    description: "If true, perform a liquid rinse after each transfer."
+
+  - field: rinse_volume
+    type: float
+    visibility: optional
+    default: 2.5
+    units: mL
+    section: Rinse
+    description: "Volume used per rinse cycle."
+
+  - field: rinse_source
+    type: string
+    visibility: optional
+    default: "rinse_solvent"
+    section: Rinse
+    description: "Node ID of the vessel used as the rinse solvent source."
+
+  - field: rinse_speed
+    type: float
+    visibility: optional
+    default: 4.0
+    units: mL/s
+    section: Rinse
+    description: "Speed used during rinse cycles."
+
+  # --- Flush (gas/solvent flush of line) ---
+
+  - field: flush
+    type: bool
+    visibility: optional
+    default: false
+    section: Flush
+    description: "If true, perform a flush after each transfer."
+
+  - field: flush_speed
+    type: float
+    visibility: optional
+    default: 4.0
+    units: mL/s
+    section: Flush
+    description: "Speed used during flush."
+
+  - field: flush_volume
+    type: float
+    visibility: optional
+    default: 5.0
+    units: mL
+    section: Flush
+    description: "Volume used per flush."
+
+  - field: consider_dead_volume
+    type: bool
+    visibility: optional
+    default: false
+    section: ~
+    description: "Experimental!"
+
+  - field: transfer_multiplier
+    type: float
+    visibility: optional
+    default: 1.0
+    section: ~
+    description: "Calibration multiplier applied to all transfer volumes."
+
+  - field: transfer_offset
+    type: float
+    visibility: optional
+    default: 0.0
+    units: mL
+    section: ~
+    description: "Calibration offset added to all transfer volumes."
+
+# =============================================================================
+# EXPERIMENT STAGES
+# =============================================================================
+stage:
+  - field: stage
+    type: string
+    visibility: required
+    description: "Unique name for this stage. Referenced by treatment stage entries."
+
+  - field: at
+    type: string
+    visibility: required
+    description: "Time offset from experiment start (t=0). Format: XhYmZs e.g. '24h', '1h30m', '90m'."
+
+  - field: actions
+    type: list<action>
+    visibility: required
+    description: "Ordered list of actions to execute at this stage."
+
+# =============================================================================
+# ACTIONS
+# Each action type is enumerated separately with its own fields.
+# =============================================================================
+action_types:
+  - execute_treatment
+  - heat_stir
+  - transfer
+  - slack_alert
+  - manual_intervention
+  - delay
+  - await_command
+  - exit_await_command
+  - exchange_atmosphere   # TBD — parsed but not executed
+  - gas_connection        # TBD — parsed but not executed
+
+actions:
+
+  - action: execute_treatment
+    description: "Dispatch transfers to all treatments active at this stage, in transfer_order."
+    fields: []   # No parameters — behaviour is fully driven by treatments and metadata.
+
+  - action: heat_stir
+    description: "Set hotplate temperature and stir speed."
+    fields:
+      - field: hotplate
+        type: string
+        visibility: required
+        description: "Node ID of a vessel connected to the target hotplate."
+
+      - field: temp
+        type: float
+        visibility: required
+        units: "°C"
+        description: "Target temperature. Set to 0 to turn off heating."
+
+      - field: rpm
+        type: float
+        visibility: required
+        units: rpm
+        description: "Stir speed. Set to 0 to turn off stirring."
+
+  - action: transfer
+    description: "One-off explicit volumetric transfer, independent of treatments."
+    fields:
+      - field: source
+        type: string
+        visibility: required
+        description: "Node ID of the source vessel."
+
+      - field: destination
+        type: string
+        visibility: required
+        description: "Node ID of the destination vessel."
+
+      - field: volume_mL
+        type: float
+        visibility: required
+        units: mL
+        description: "Volume to transfer."
+
+      # Transfer parameter overrides — inherit from metadata defaults if omitted.
+      - field: pump_id
+        type: string
+        visibility: optional
+        default: inherited
+        description: "Override pump node ID for this transfer."
+
+      - field: draw_speed
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL/s
+        description: "Override draw speed for this transfer."
+
+      - field: dispense_speed
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL/s
+        description: "Override dispense speed for this transfer."
+
+      - field: clean_count
+        type: int
+        visibility: optional
+        default: inherited
+        description: "Override clean count for this transfer."
+
+      - field: rinse
+        type: bool
+        visibility: optional
+        default: inherited
+        description: "Override rinse flag for this transfer."
+
+      - field: rinse_volume
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL
+        description: "Override rinse volume for this transfer."
+
+      - field: rinse_source
+        type: string
+        visibility: optional
+        default: inherited
+        description: "Override rinse source vessel for this transfer."
+
+      - field: rinse_speed
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL/s
+        description: "Override rinse speed for this transfer."
+
+      - field: flush
+        type: bool
+        visibility: optional
+        default: inherited
+        description: "Override flush flag for this transfer."
+
+      - field: flush_speed
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL/s
+        description: "Override flush speed for this transfer."
+
+      - field: flush_volume
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL
+        description: "Override flush volume for this transfer."
+
+      - field: consider_dead_volume
+        type: bool
+        visibility: optional
+        default: inherited
+        description: "Override dead volume consideration for this transfer."
+
+      - field: transfer_multiplier
+        type: float
+        visibility: optional
+        default: inherited
+        description: "Override calibration multiplier for this transfer."
+
+      - field: transfer_offset
+        type: float
+        visibility: optional
+        default: inherited
+        units: mL
+        description: "Override calibration offset for this transfer."
+
+  - action: slack_alert
+    description: "Send a Slack message."
+    fields:
+      - field: message
+        type: string
+        visibility: required
+        description: "Message text to send."
+
+  - action: manual_intervention
+    description: "Pause execution and wait for keyboard confirmation before continuing."
+    fields:
+      - field: message
+        type: string
+        visibility: required
+        description: "Instructions displayed to the operator at the pause prompt."
+
+  - action: delay
+    description: "Hold for a specified duration before proceeding to the next action."
+    fields:
+      - field: duration
+        type: string
+        visibility: required
+        description: "Duration to hold (e.g: 5s, 10m, 1h30m).\nMake sure that delay will not cause the stage to overlap with the next stage, as stages are executed sequentially and an overlap may cause an error"
+        
+  - action: await_command
+    description: "Enter a live command loop: poll a command file and execute actions appended to it as they arrive. The file is deleted on entry, then read as a YAML list of raw actions. Appending '- action: exit_await_command' ends the loop. Skipped in --dry-run."
+    fields:
+      - field: command_file
+        type: string
+        visibility: optional
+        default: /tmp/medusa_live_commands.yaml
+        description: "Path of the YAML command file to poll for appended actions."
+
+      - field: poll_interval
+        type: float
+        visibility: optional
+        default: 2.0
+        units: s
+        description: "Seconds between polls of the command file."
+
+  - action: exit_await_command
+    description: "Ends a live command loop when appended to the command file. As a plan action (outside a loop) it is a silent no-op."
+    fields: []
+
+  - action: exchange_atmosphere
+    description: "High-level atmosphere exchange (atmos_change). Supports schlenk, pump-driven, and flush strategies."
+    fields:
+      - field: vessel
+        type: string
+        visibility: required
+        description: "Node ID of the vessel to exchange atmosphere on."
+
+      - field: method
+        type: enum
+        visibility: optional
+        default: auto
+        allowed_values:
+          - auto
+          - schlenk
+          - pump
+          - flush
+        description: "Strategy: auto selects based on graph topology (schlenk > pump > flush)."
+
+      - field: cycles
+        type: int
+        visibility: optional
+        default: 3
+        description: "Number of exchange cycles (pump/schlenk). Not used by flush."
+
+      - field: delay
+        type: float
+        visibility: optional
+        default: 5
+        units: s
+        description: "Hold time per gas refill step (schlenk/flush)."
+
+      - field: vacuum_time
+        type: float
+        visibility: optional
+        default: null
+        units: s
+        description: "Hold time per vacuum step (schlenk only). Defaults to delay if omitted."
+
+      - field: pump_id
+        type: string
+        visibility: optional
+        default: null
+        description: "Override pump node ID (pump method only)."
+
+      - field: volume_mL
+        type: float
+        visibility: optional
+        default: null
+        units: mL
+        description: "Volume per cycle (pump only). Defaults to one full syringe stroke."
+
+      - field: speed
+        type: float
+        visibility: optional
+        default: null
+        units: mL/s
+        description: "Draw/dispense speed (pump only)."
+
+      - field: flush_time
+        type: float
+        visibility: optional
+        default: null
+        units: s
+        description: "Gas flush duration (flush only). Defaults to delay."
+
+  - action: gas_connection
+    description: "Open or close a relay-controlled gas or vacuum line."
+    fields:
+      - field: vessel
+        type: string
+        visibility: required
+        description: "Node ID of the vessel to connect/disconnect."
+
+      - field: refill
+        type: bool
+        visibility: optional
+        default: false
+        description: "If true, open the gas refill line."
+
+      - field: vacuum
+        type: bool
+        visibility: optional
+        default: false
+        description: "If true, open the vacuum line. Mutually exclusive with refill."
+
+# =============================================================================
+# TREATMENTS
+# =============================================================================
+treatment:
+  - field: name
+    type: string
+    visibility: required
+    description: "Human-readable label for this treatment condition."
+
+  # Vial definition — one of the two following groups must be provided.
+  - field: vial_prefix
+    type: string
+    visibility: optional
+    default: null
+    description: "Prefix for auto-generated vial names. Requires num_replicates. e.g. '100Vial' -> '100Vial1', '100Vial2', ..."
+    mutually_exclusive_with: vials
+
+  - field: num_replicates
+    type: int
+    visibility: optional
+    default: null
+    description: "Number of replicates to auto-generate from vial_prefix. Required if vial_prefix is set."
+    mutually_exclusive_with: vials
+
+  - field: vials
+    type: list<string>
+    visibility: optional
+    default: null
+    description: "Explicit list of vial node IDs. Use instead of vial_prefix + num_replicates for irregular naming."
+    mutually_exclusive_with:
+      - vial_prefix
+      - num_replicates
+
+  # Treatment-level transfer parameter overrides.
+  # These apply to all stages in this treatment, inheriting from metadata defaults.
+  - field: pump_id
+    type: string
+    visibility: optional
+    default: inherited
+    description: "Override pump node ID for all transfers in this treatment."
+
+  - field: draw_speed
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL/s
+    description: "Override draw speed for all transfers in this treatment."
+
+  - field: dispense_speed
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL/s
+    description: "Override dispense speed for all transfers in this treatment."
+
+  - field: clean_count
+    type: int
+    visibility: optional
+    default: inherited
+    description: "Override clean count for all transfers in this treatment."
+
+  - field: rinse
+    type: bool
+    visibility: optional
+    default: inherited
+    description: "Override rinse flag for all transfers in this treatment."
+
+  - field: rinse_volume
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL
+    description: "Override rinse volume for all transfers in this treatment."
+
+  - field: rinse_source
+    type: string
+    visibility: optional
+    default: inherited
+    description: "Override rinse source vessel for all transfers in this treatment."
+
+  - field: rinse_speed
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL/s
+    description: "Override rinse speed for all transfers in this treatment."
+
+  - field: flush
+    type: bool
+    visibility: optional
+    default: inherited
+    description: "Override flush flag for all transfers in this treatment."
+
+  - field: flush_speed
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL/s
+    description: "Override flush speed for all transfers in this treatment."
+
+  - field: flush_volume
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL
+    description: "Override flush volume for all transfers in this treatment."
+
+  - field: consider_dead_volume
+    type: bool
+    visibility: optional
+    default: inherited
+    description: "Override dead volume consideration for all transfers in this treatment."
+
+  - field: transfer_multiplier
+    type: float
+    visibility: optional
+    default: inherited
+    description: "Override calibration multiplier for all transfers in this treatment."
+
+  - field: transfer_offset
+    type: float
+    visibility: optional
+    default: inherited
+    units: mL
+    description: "Override calibration offset for all transfers in this treatment."
+
+  - field: stages
+    type: list<treatment_stage>
+    visibility: required
+    description: "List of stages this treatment participates in."
+
+# =============================================================================
+# TREATMENT STAGE ENTRIES
+# =============================================================================
+treatment_stage:
+  - field: stage
+    type: string
+    visibility: required
+    description: "Must match a stage name defined in the experiment section."
+
+  - field: source
+    type: string
+    visibility: required
+    description: "Node ID of the source vessel for transfers at this stage."
+
+  - field: volume
+    type: float
+    visibility: required
+    units: mL
+    description: "Volume to transfer at this stage."

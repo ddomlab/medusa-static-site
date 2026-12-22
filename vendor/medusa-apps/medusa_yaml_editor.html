@@ -1,0 +1,2402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEDUSA YAML Editor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/search.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/dialog/dialog.min.js"></script>
+    <style>
+        * { font-family: "Roboto Mono", monospace; box-sizing: border-box; }
+        body { background-color: #fdfdfd; margin: 0; color: #111; min-height: 100vh; }
+
+        /* ── Header ── */
+        .header { background-color: #fff; border-bottom: 3px solid #000; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .logo { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: inherit; }
+        .logo:hover { opacity: 0.8; }
+        .logo-icon { width: 28px; height: 28px; }
+        .logo-text { font-size: 1.4rem; font-weight: 700; letter-spacing: 2px; }
+        .logo-sub { font-size: 0.75rem; color: #555; letter-spacing: 1px; margin-top: 2px; }
+        .header-actions { display: flex; gap: 0.75rem; align-items: center; }
+
+        /* ── Buttons ── */
+        .btn { font-family: "Roboto Mono", monospace; font-size: 0.875rem; font-weight: 700; padding: 0.6em 1.2em; border: 2px solid #000; cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.5rem; background: #fff; color: #111; box-shadow: 3px 3px 0 #888; }
+        .btn:hover { background-color: #f0f0f0; box-shadow: 4px 4px 0 #666; }
+        .btn-primary { background-color: #000; color: #fff; }
+        .btn-primary:hover { background-color: #333; }
+        .btn-success { background-color: #28a745; color: #fff; border-color: #28a745; }
+        .btn-success:hover { background-color: #1e7e34; }
+        .btn-danger { background-color: #dc3545; color: #fff; border-color: #dc3545; }
+        .btn-danger:hover { background-color: #a71d2a; }
+        .btn-sm { padding: 0.35em 0.7em; font-size: 0.75rem; box-shadow: 2px 2px 0 #888; }
+        .btn-xs { padding: 0.2em 0.5em; font-size: 0.7rem; box-shadow: 2px 2px 0 #888; }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+        /* ── Layout ── */
+        .main-container { display: grid; grid-template-columns: 1fr 380px; min-height: calc(100vh - 65px); }
+        .editor-area { display: flex; flex-direction: column; overflow: hidden; min-height: calc(100vh - 65px); }
+        .preview-panel { background: #fff; border-left: 3px solid #000; display: flex; flex-direction: column; max-height: calc(100vh - 65px); }
+
+        /* ── Tabs ── */
+        .tab-bar { display: flex; border-bottom: 3px solid #000; background: #fff; position: sticky; top: 0; z-index: 10; }
+        .tab { padding: 0.875rem 1.5rem; font-weight: 700; font-size: 0.875rem; cursor: pointer; border-right: 2px solid #000; border-bottom: 3px solid transparent; margin-bottom: -3px; background: #f0f0f0; color: #555; transition: all 0.15s; user-select: none; }
+        .tab:last-child { border-right: none; }
+        .tab:hover { background: #e8e8e8; color: #111; }
+        .tab.active { background: #fff; color: #111; border-bottom-color: #fff; }
+        .tab-content { display: none; padding: 1.5rem; overflow-y: auto; flex: 1; background-color: #f4f4f4; }
+        .tab-content.active { display: block; }
+
+        /* ── Forms ── */
+        .form-group { margin-bottom: 1rem; }
+        .form-label { font-weight: 700; display: block; margin-bottom: 0.4em; font-size: 0.875rem; }
+        .form-label .req { color: #dc3545; }
+        .form-label .opt { color: #888; font-weight: 400; font-size: 0.75rem; }
+        .form-label .unit { color: #0066cc; font-weight: 400; font-size: 0.75rem; }
+        .form-input, .form-select { width: 100%; padding: 0.55em 0.75em; border: 2px solid #333; font-size: 0.875rem; background: #fff; color: #111; box-shadow: 2px 2px 0 #ccc; font-family: "Roboto Mono", monospace; }
+        .form-input:focus, .form-select:focus { outline: none; box-shadow: 2px 2px 0 #555; border-color: #000; }
+        .form-input.inherited { border-style: dashed; color: #888; }
+        .form-row { display: flex; gap: 0.75rem; }
+        .form-row .form-group { flex: 1; }
+        .form-hint { font-size: 0.75rem; color: #666; margin-top: 0.25rem; }
+        .form-section { margin-bottom: 1.5rem; }
+        .form-section-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid #000; padding-bottom: 0.3rem; margin-bottom: 1rem; }
+        .form-checkbox-row { display: flex; align-items: center; gap: 0.5rem; }
+        .form-checkbox-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: #000; cursor: pointer; }
+        .time-input-group { display: flex; gap: 0.5rem; align-items: center; }
+        .time-input-group .form-input { width: 70px; }
+        .time-input-group .time-label { font-size: 0.8rem; color: #555; }
+
+        /* ── Override row (inherited fields) ── */
+        .override-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+        .override-row .form-input, .override-row .form-select { flex: 1; margin-bottom: 0; }
+        .override-checkbox { width: 16px; height: 16px; flex-shrink: 0; accent-color: #000; cursor: pointer; }
+        .override-label { font-size: 0.8rem; font-weight: 700; min-width: 130px; flex-shrink: 0; }
+        .override-unit { font-size: 0.75rem; color: #0066cc; flex-shrink: 0; }
+        .override-inherited-tag { font-size: 0.7rem; color: #888; border: 1px solid #ccc; padding: 0.1em 0.4em; background: #f8f8f8; flex-shrink: 0; }
+
+        /* ── Cards ── */
+        .card { border: 2px solid #000; box-shadow: 4px 4px 0 #888; margin-bottom: 1rem; background: #fff; }
+        .card-header { padding: 0.75rem 1rem; background: #f8f8f8; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+        .card-header:hover { background: #f0f0f0; }
+        .card-header.expanded { background: #000; color: #fff; }
+        .card-title { font-weight: 700; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+        .card-actions { display: flex; gap: 0.4rem; align-items: center; }
+        .card-body { padding: 1rem; display: none; }
+        .card-body.open { display: block; }
+
+        /* ── Stage cards ── */
+        .stage-card { border: 2px solid #000; box-shadow: 4px 4px 0 #888; margin-bottom: 1.25rem; background: #fff; }
+        .stage-header { padding: 0.875rem 1rem; background: #f8f8f8; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+        .stage-header:hover { background: #f0f0f0; }
+        .stage-header.collapsed { border-bottom: none; background: #000; color: #fff; }
+        .stage-header.collapsed .stage-at-display { color: #aaa; }
+        .stage-title-group { display: flex; align-items: center; gap: 0.75rem; flex: 1; }
+        .stage-badge { font-size: 0.7rem; font-weight: 700; padding: 0.2em 0.5em; border: 2px solid #000; background: #000; color: #fff; }
+        .stage-name-display { font-weight: 700; font-size: 0.95rem; }
+        .stage-at-display { font-size: 0.8rem; color: #555; }
+        .stage-body { padding: 1rem; }
+
+        /* ── Action items ── */
+        .action-item { border: 2px solid #555; margin-bottom: 0.75rem; background: #fff; box-shadow: 2px 2px 0 #ddd; }
+        .action-header { padding: 0.6rem 0.875rem; background: #f0f0f0; border-bottom: 2px solid #555; display: flex; justify-content: space-between; align-items: center; }
+        .action-header.collapsed { border-bottom: none; }
+        .action-type-badge { font-size: 0.7rem; font-weight: 700; padding: 0.2em 0.6em; border: 2px solid; text-transform: uppercase; }
+        .badge-execute   { border-color: #28a745; color: #28a745; background: rgba(40,167,69,0.08); }
+        .badge-heat_stir { border-color: #e74c3c; color: #e74c3c; background: rgba(231,76,60,0.08); }
+        .badge-transfer  { border-color: #3498db; color: #3498db; background: rgba(52,152,219,0.08); }
+        .badge-slack     { border-color: #9b59b6; color: #9b59b6; background: rgba(155,89,182,0.08); }
+        .badge-manual    { border-color: #e67e22; color: #e67e22; background: rgba(230,126,34,0.08); }
+        .badge-gas       { border-color: #666; color: #555; background: rgba(102,102,102,0.08); }
+        .badge-delay     { border-color: #607d8b; color: #607d8b; background: rgba(96,125,139,0.08); }
+        .badge-await     { border-color: #8e44ad; color: #8e44ad; background: rgba(142,68,173,0.08); }
+        .badge-tbd       { border-color: #aaa; color: #aaa; background: #f8f8f8; }
+        .action-body { padding: 0.875rem; }
+
+        /* ── Vial chips ── */
+        .vial-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+        .vial-chip { display: flex; align-items: center; gap: 0.3rem; padding: 0.25em 0.6em; border: 2px solid #333; font-size: 0.8rem; background: #f8f8f8; }
+        .vial-chip-remove { background: none; border: none; cursor: pointer; font-size: 0.85rem; color: #dc3545; font-weight: 700; padding: 0; line-height: 1; }
+        .vial-add-row { display: flex; gap: 0.5rem; }
+        .vial-add-row .form-input { flex: 1; }
+
+        /* ── Treatment stage entries ── */
+        .stage-entry { border: 2px solid #555; padding: 0.75rem; margin-bottom: 0.5rem; background: #fafafa; }
+        .stage-entry-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+
+        /* ── Preview panel ── */
+        .preview-header { padding: 1rem 1.25rem; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; background: #fff; flex-shrink: 0; }
+        .preview-title { font-weight: 700; font-size: 0.875rem; }
+        .preview-body { flex: 1; overflow: hidden; background: #282a36; display: flex; flex-direction: column; }
+        #yaml-editor-cm { flex: 1; overflow: hidden; }
+        #yaml-editor-cm .CodeMirror { height: 100%; font-family: "Roboto Mono", monospace; font-size: 0.8rem; line-height: 1.6; border: none; }
+        #yaml-editor-cm .CodeMirror-scroll { padding: 0.5rem 0; }
+        .editor-status { font-size: 0.7rem; font-weight: 700; padding: 0.2em 0.5em; border: 2px solid; }
+        .editor-status-ok    { border-color: #28a745; color: #28a745; }
+        .editor-status-error { border-color: #dc3545; color: #dc3545; }
+        .editor-status-dirty { border-color: #ffc107; color: #b38600; }
+
+        /* ── Toast ── */
+        .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 2000; }
+        .toast { background: #fff; border: 2px solid #000; padding: 0.875rem 1.25rem; margin-top: 0.5rem; display: flex; align-items: center; gap: 0.75rem; box-shadow: 4px 4px 0 #888; animation: slideIn 0.25s ease; font-weight: 700; max-width: 380px; font-size: 0.875rem; }
+        .toast-success { border-left: 5px solid #28a745; }
+        .toast-error   { border-left: 5px solid #dc3545; }
+        .toast-info    { border-left: 5px solid #17a2b8; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ── YAML panel expanded mode ── */
+        .preview-panel.yaml-expanded { position: fixed; top: 65px; left: 0; right: 0; bottom: 0; z-index: 500; border-left: none; border-top: 3px solid #000; max-height: calc(100vh - 65px); }
+
+        /* ── CodeMirror search dialog theme ── */
+        .CodeMirror-dialog { background: #1e2030; color: #f8f8f2; border-top: 2px solid #555; padding: 0.4rem 0.75rem; font-family: "Roboto Mono", monospace; font-size: 0.8rem; }
+        .CodeMirror-dialog input { background: #44475a; color: #f8f8f2; border: 1px solid #6272a4; padding: 0.2em 0.5em; font-family: "Roboto Mono", monospace; font-size: 0.8rem; outline: none; }
+
+        /* ── Stage order warning ── */
+        .stage-order-warn-banner { background: #fff8e1; border: 2px solid #e6a817; box-shadow: 3px 3px 0 #c8920f; padding: 0.75rem 1rem; margin-bottom: 1.25rem; display: flex; align-items: flex-start; gap: 0.75rem; }
+        .stage-order-warn-badge { font-size: 0.7rem; font-weight: 700; color: #b38600; border: 2px solid #e6a817; padding: 0.2em 0.5em; background: #fff3cd; flex-shrink: 0; }
+
+        /* ── Misc ── */
+        hr.divider { border: none; border-top: 2px solid #000; margin: 1.25rem 0; }
+        .empty-hint { text-align: center; padding: 2rem 1rem; color: #888; font-size: 0.875rem; border: 2px dashed #ccc; }
+        .reorder-btns { display: flex; flex-direction: column; gap: 2px; }
+        .file-input-wrapper { position: relative; display: inline-block; }
+        .file-input-wrapper input[type="file"] { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; z-index: 10; }
+        .inherited-note { font-size: 0.7rem; color: #888; font-style: italic; }
+
+        /* ── File browser modal ── */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: #fff; border: 3px solid #000; box-shadow: 6px 6px 0 rgba(0,0,0,0.4); width: 90%; max-width: 600px; max-height: 85vh; overflow-y: auto; }
+        .modal-header { padding: 1.25rem 1.5rem; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-size: 1rem; font-weight: 700; margin: 0; }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; line-height: 1; padding: 0; color: #333; }
+        .modal-close:hover { color: #000; }
+        .modal-body { padding: 1.25rem 1.5rem; }
+        .modal-footer { padding: 1rem 1.5rem; border-top: 2px solid #000; display: flex; justify-content: flex-end; gap: 0.5rem; }
+        .file-browser { max-height: 350px; overflow-y: auto; border: 2px solid #ddd; }
+        .file-item { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.75rem; border-bottom: 1px solid #eee; cursor: pointer; transition: background 0.15s; }
+        .file-item:hover { background: #f5f5f5; }
+        .file-item:last-child { border-bottom: none; }
+        .file-item-info { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 0; }
+        .file-item-icon { font-size: 1.1rem; flex-shrink: 0; }
+        .file-item-name { font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-item-actions { display: flex; gap: 0.25rem; }
+        .file-item-actions .btn { padding: 0.2rem 0.4rem; font-size: 0.7rem; }
+        .breadcrumb { display: flex; align-items: center; gap: 0.25rem; padding: 0.5rem 0; font-size: 0.8rem; flex-wrap: wrap; }
+        .breadcrumb-item { color: #0066cc; cursor: pointer; }
+        .breadcrumb-item:hover { text-decoration: underline; }
+        .breadcrumb-sep { color: #999; }
+        .breadcrumb-current { color: #333; font-weight: 700; }
+        .current-file-indicator { font-size: 0.8rem; color: #666; padding: 0.5rem; background: #f0f8ff; border: 1px solid #b8daff; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+        .save-as-row { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .save-as-row input { flex: 1; }
+        .empty-state { text-align: center; padding: 2rem 1.5rem; color: #666; }
+        .empty-state-text { font-size: 0.875rem; }
+
+        /* ── Schema editor modal ── */
+        .schema-modal { max-width: 950px; width: 92%; height: 85vh; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+        .schema-modal .modal-body { flex: 1; padding: 0; overflow: hidden; display: flex; flex-direction: column; background: #282a36; }
+        #schema-editor-cm { flex: 1; overflow: hidden; }
+        #schema-editor-cm .CodeMirror { height: 100%; font-family: "Roboto Mono", monospace; font-size: 0.8rem; line-height: 1.6; border: none; }
+        .schema-path-hint { font-size: 0.7rem; color: #888; margin-right: auto; align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+</head>
+<body>
+
+<!-- ================================================================== HEADER -->
+<header class="header">
+    <a class="logo" href="{{ config.home_url }}">
+        <svg class="logo-icon" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6">
+            <circle cx="50" cy="35" r="20"/>
+            <path d="M30 55 Q20 80 15 95 M40 55 Q35 75 30 95 M50 55 L50 95 M60 55 Q65 75 70 95 M70 55 Q80 80 85 95"/>
+        </svg>
+        <div>
+            <div class="logo-text">MEDUSA</div>
+            <div class="logo-sub">YAML EDITOR</div>
+        </div>
+    </a>
+    <div class="header-actions">
+        <button class="btn btn-success" onclick="openFileBrowser()" id="device-btn"><span>🖥️</span> Open from / Send to <span id="device-name">Device</span></button>
+        <button class="btn" onclick="document.getElementById('load-file').click()"><span>📂</span> Load YAML</button>
+        <input type="file" id="load-file" accept=".yaml,.yml" style="position:absolute;left:-9999px;width:0;height:0;overflow:hidden;">
+        <button class="btn" onclick="saveYaml()"><span>💾</span> Save YAML</button>
+        <button class="btn" onclick="newExperiment()"><span>+</span> New</button>
+        <button class="btn" onclick="openSchemaEditor()" title="Edit the editor schema (schema.yaml)"><span>⚙️</span> Schema</button>
+    </div>
+</header>
+
+<!-- ================================================================== MAIN -->
+<div class="main-container">
+
+    <!-- ── Editor area (tabs) ── -->
+    <div class="editor-area">
+        <div class="tab-bar">
+            <div class="tab active" onclick="switchTab('metadata')">Metadata</div>
+            <div class="tab" onclick="switchTab('stages')">Stages</div>
+            <div class="tab" onclick="switchTab('treatments')">Treatments</div>
+        </div>
+
+        <!-- ===== METADATA TAB ===== -->
+        <div class="tab-content active" id="tab-metadata">
+            <div class="form-section">
+                <div class="form-section-title">Experiment Info</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Name <span class="req">*</span></label>
+                        <input class="form-input" id="meta-name" type="text" placeholder="e.g. No TMSOK Round 3" oninput="onMetaChange()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Graph Layout <span class="req">*</span></label>
+                        <select class="form-select" id="meta-graph-layout" onchange="onGraphLayoutChange()">
+                            <option value="">-- select graph --</option>
+                        </select>
+                        <div class="form-hint" id="meta-graph-layout-hint" style="display:none;"></div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Log File <span class="opt">(optional)</span></label>
+                        <input class="form-input" id="meta-log-file" type="text" placeholder="e.g. experiment.log" oninput="onMetaChange()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Transfer Order <span class="opt">(optional)</span></label>
+                        <select class="form-select" id="meta-transfer-order" onchange="onMetaChange()">
+                            <option value="replicate">replicate</option>
+                            <option value="treatment">treatment</option>
+                            <option value="random">random</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" style="flex:1;">
+                        <label class="form-label">Notes <span class="opt">(optional)</span></label>
+                        <textarea class="form-input" id="meta-notes" rows="4" placeholder="Free-text notes about this experiment..." oninput="onMetaChange()"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="divider">
+            <div class="form-section">
+                <div class="form-section-title">Transfer Defaults</div>
+                <div class="form-hint" style="margin-bottom:1rem;">These apply globally. Treatments can override them per-treatment.</div>
+                <div id="meta-transfer-defaults-container"></div>
+            </div>
+        </div><!-- end tab-metadata -->
+
+        <!-- ===== STAGES TAB ===== -->
+        <div class="tab-content" id="tab-stages">
+            <div id="stages-summary" style="display:none; font-size:0.8rem; color:#555; padding:0.5rem 0.75rem; background:#f8f8f8; border:2px solid #ccc; margin-bottom:1.25rem; overflow-x:auto; white-space:nowrap; box-shadow:2px 2px 0 #ddd;"></div>
+            <div id="stages-order-warning" class="stage-order-warn-banner" style="display:none;">
+                <span style="font-size:1.2rem; line-height:1.3; flex-shrink:0;">⚠</span>
+                <div>
+                    <div style="font-weight:700; font-size:0.85rem; margin-bottom:0.25rem;">Stage Order Warning</div>
+                    <div class="warn-msg" style="font-size:0.8rem; line-height:1.5;"></div>
+                </div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+                <div style="font-size:0.85rem; color:#555;">Define stages in chronological order. Each stage has a start time and a list of actions.</div>
+                <div style="display:flex; gap:0.4rem;">
+                    <button class="btn btn-sm" onclick="collapseAllStages()" title="Collapse all stages">⊟ Collapse All</button>
+                    <button class="btn btn-sm" onclick="expandAllStages()" title="Expand all stages">⊞ Expand All</button>
+                    <button class="btn btn-primary btn-sm" onclick="addStage()">+ Add Stage</button>
+                </div>
+            </div>
+            <div id="stages-list"></div>
+        </div>
+
+        <!-- ===== TREATMENTS TAB ===== -->
+        <div class="tab-content" id="tab-treatments">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.25rem;">
+                <div style="font-size:0.85rem; color:#555;">Each treatment defines vials and what happens at each stage.</div>
+                <div style="display:flex; gap:0.4rem;">
+                    <button class="btn btn-sm" onclick="collapseAllTreatments()" title="Collapse all treatments">⊟ Collapse All</button>
+                    <button class="btn btn-sm" onclick="expandAllTreatments()" title="Expand all treatments">⊞ Expand All</button>
+                    <button class="btn btn-primary btn-sm" onclick="addTreatment()">+ Add Treatment</button>
+                </div>
+            </div>
+            <div id="treatments-list"></div>
+        </div>
+    </div><!-- end editor-area -->
+
+    <!-- ── YAML Editor / Preview ── -->
+    <div class="preview-panel">
+        <div class="preview-header">
+            <div class="preview-title">YAML</div>
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+                <span id="editor-status" class="editor-status" style="display:none;"></span>
+                <button class="btn btn-sm" onclick="copyYaml()">Copy</button>
+                <button class="btn btn-sm" id="yaml-expand-btn" onclick="toggleYamlExpand()" title="Expand/collapse YAML editor">⊞ Expand</button>
+            </div>
+        </div>
+        <div class="preview-body">
+            <div id="yaml-editor-cm"></div>
+        </div>
+    </div>
+
+</div><!-- end main-container -->
+
+<!-- ================================================================== TOASTS -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- ================================================================== SCHEMA EDITOR MODAL -->
+<div class="modal-overlay" id="schema-editor-modal">
+    <div class="modal schema-modal">
+        <div class="modal-header">
+            <h3 class="modal-title">⚙️ Edit Schema (schema.yaml)</h3>
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+                <span id="schema-editor-status" class="editor-status" style="display:none;"></span>
+                <button class="modal-close" onclick="closeSchemaEditor()">&times;</button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div id="schema-editor-cm"></div>
+        </div>
+        <div class="modal-footer">
+            <span class="schema-path-hint" id="schema-path-hint"></span>
+            <button class="btn" onclick="closeSchemaEditor()">Cancel</button>
+            <button class="btn btn-primary" onclick="saveSchema()">💾 Save &amp; Reload</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================== FILE BROWSER MODAL -->
+<div class="modal-overlay" id="file-browser-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 class="modal-title">📁 Open from / Send to <span id="modal-device-name">Device</span></h3>
+            <button class="modal-close" onclick="closeModal('file-browser-modal')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div id="current-file-info"></div>
+            <div class="breadcrumb" id="file-breadcrumb"></div>
+            <div class="file-browser" id="file-list">
+                <div class="empty-state"><p class="empty-state-text">Loading...</p></div>
+            </div>
+            <div class="save-as-row">
+                <input type="text" class="form-input" id="save-as-filename" placeholder="filename.yaml">
+                <button class="btn btn-primary" onclick="saveAsFile()">💾 Save As</button>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('file-browser-modal')">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================== SCRIPT -->
+<script>
+// ────────────────────────────────────────────────────────────────────────────
+// SCHEMA  (injected by Flask from schema.yaml)
+// ────────────────────────────────────────────────────────────────────────────
+const SCHEMA = {{ schema_json | safe }};
+
+// Fields that are always rendered as static hard-coded HTML in the Metadata tab.
+const STATIC_META_FIELDS = new Set(['name', 'graph_layout', 'log_file', 'transfer_order', 'notes']);
+
+// Convert a snake_case field key to a readable label.
+function toLabel(key) {
+    const special = { id: 'ID', rpm: 'RPM' };
+    return key.split('_').map(w => special[w] || (w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+}
+
+// Derived from schema — single source of truth for all transfer override fields.
+// Any field in metadata that is not a STATIC_META_FIELD is a transfer override.
+const TRANSFER_OVERRIDE_FIELDS = SCHEMA.metadata
+    .filter(f => !STATIC_META_FIELDS.has(f.field))
+    .map(f => ({
+        key:         f.field,
+        label:       toLabel(f.field),
+        type:        f.type,
+        unit:        f.units || '',
+        section:     f.section || null,
+        placeholder: (f.default != null && String(f.default) !== 'null' && String(f.default) !== 'inherited')
+                         ? String(f.default) : '',
+    }));
+
+// ────────────────────────────────────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────────────────────────────────────
+function buildDefaultMetadata() {
+    const m = { name: '', graph_layout: '', log_file: '', transfer_order: 'replicate', notes: '' };
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        if (f.type === 'bool') m[f.key] = false;
+        else if (f.placeholder !== '') {
+            m[f.key] = f.type === 'float' ? parseFloat(f.placeholder) :
+                       f.type === 'int'   ? parseInt(f.placeholder)   : f.placeholder;
+        } else {
+            m[f.key] = f.type === 'string' ? '' : null;
+        }
+    }
+    return m;
+}
+
+let state = {
+    metadata: buildDefaultMetadata(),
+    stages: [],
+    treatments: [],
+    graphNodes: [],   // Vessel-type node names from the loaded graph JSON
+    graphFiles: [],   // Available *.json filenames from graphs/ dir
+};
+
+let uidCounter = 0;
+function uid() { return 'id_' + (++uidCounter); }
+
+function newOverrides() {
+    const o = {};
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        o[f.key] = { enabled: false, value: f.type === 'bool' ? false : '' };
+    }
+    return o;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// GRAPH INTEGRATION
+// ────────────────────────────────────────────────────────────────────────────
+
+// Render a node-select dropdown. Falls back to a plain text input when no graph is loaded.
+// handler: the full onchange/oninput expression string (must use this.value)
+function nodeSelectHtml(currentVal, handler) {
+    const nodes = state.graphNodes;
+    if (nodes.length === 0) {
+        return `<input class="form-input" value="${escHtml(currentVal)}" oninput="${handler}" placeholder="Node ID (load a graph for dropdown)">`;
+    }
+    let opts = `<option value="">-- select node --</option>`;
+    if (currentVal && !nodes.includes(currentVal)) {
+        opts += `<option value="${escHtml(currentVal)}" selected>${escHtml(currentVal)}</option>`;
+    }
+    for (const n of nodes) {
+        opts += `<option value="${escHtml(n)}"${n === currentVal ? ' selected' : ''}>${escHtml(n)}</option>`;
+    }
+    return `<select class="form-select node-select" onchange="${handler}">${opts}</select>`;
+}
+
+async function loadGraphFiles() {
+    try {
+        const res = await fetch('/files/list/graphs?pattern=*.json');
+        const data = await res.json();
+        state.graphFiles = data.files || [];
+    } catch (e) {
+        console.warn('Could not load graph file list:', e);
+        state.graphFiles = [];
+    }
+    populateGraphLayoutSelect();
+}
+
+function populateGraphLayoutSelect() {
+    const sel = document.getElementById('meta-graph-layout');
+    if (!sel) return;
+    const currentFilename = _graphLayoutFilename();
+    sel.innerHTML = '<option value="">-- select graph --</option>';
+    for (const f of state.graphFiles) {
+        const opt = document.createElement('option');
+        opt.value = f;
+        opt.textContent = f;
+        if (f === currentFilename) opt.selected = true;
+        sel.appendChild(opt);
+    }
+    // If current value isn't in the list (e.g. loaded from YAML), add it
+    if (currentFilename && !state.graphFiles.includes(currentFilename)) {
+        const opt = document.createElement('option');
+        opt.value = currentFilename;
+        opt.textContent = currentFilename + ' (not found locally)';
+        opt.selected = true;
+        sel.insertBefore(opt, sel.children[1]);
+    }
+}
+
+function _graphLayoutFilename() {
+    // Legacy YAMLs stored paths like "config/x.json"; the runner now resolves
+    // bare filenames against MEDUSA/graphs/ (falling back to the basename).
+    const layout = state.metadata.graph_layout || '';
+    return layout.split('/').pop();
+}
+
+async function onGraphLayoutChange() {
+    const sel = document.getElementById('meta-graph-layout');
+    const filename = sel.value;
+    state.metadata.graph_layout = filename;
+    if (filename) {
+        await loadGraphNodes(filename);
+    } else {
+        state.graphNodes = [];
+        _updateGraphLayoutHint(0, false);
+        renderStages();
+        renderTreatments();
+    }
+    updateYamlPreview();
+}
+
+async function loadGraphNodes(filename) {
+    try {
+        const res = await fetch('/files/get/graphs/' + encodeURIComponent(filename));
+        if (!res.ok) {
+            console.warn('Graph fetch failed for:', filename);
+            state.graphNodes = [];
+            _updateGraphLayoutHint(0, true);
+        } else {
+            const data = await res.json();
+            // file management blueprint wraps JSON file content in { content: {...} }
+            const graph = data.content || data;
+            if (data.error) {
+                state.graphNodes = [];
+                _updateGraphLayoutHint(0, true);
+            } else {
+                state.graphNodes = (graph.nodes || [])
+                    .filter(n => n.type === 'Vessel')
+                    .map(n => n.name);
+                _updateGraphLayoutHint(state.graphNodes.length, false);
+            }
+        }
+    } catch (e) {
+        console.warn('Failed to load graph nodes:', e);
+        state.graphNodes = [];
+        _updateGraphLayoutHint(0, true);
+    }
+    renderStages();
+    renderTreatments();
+}
+
+function _updateGraphLayoutHint(count, error) {
+    const hint = document.getElementById('meta-graph-layout-hint');
+    if (!hint) return;
+    if (error) {
+        hint.style.display = '';
+        hint.style.color = '#dc3545';
+        hint.textContent = 'Could not load graph file.';
+    } else if (count > 0) {
+        hint.style.display = '';
+        hint.style.color = '#28a745';
+        hint.textContent = count + ' vessel nodes loaded.';
+    } else {
+        hint.style.display = 'none';
+    }
+}
+
+// Scan vessel names for the replicate group pattern: {prefix}#{n}
+// Returns [{prefix, count}] sorted by prefix.
+function detectReplicateGroups(vessels) {
+    const groups = {};
+    for (const v of vessels) {
+        const m = v.match(/^(.+)#(\d+)$/);
+        if (m) {
+            const prefix = m[1], num = parseInt(m[2]);
+            groups[prefix] = Math.max(groups[prefix] || 0, num);
+        }
+    }
+    return Object.entries(groups)
+        .map(([prefix, count]) => ({ prefix, count }))
+        .sort((a, b) => a.prefix.localeCompare(b.prefix));
+}
+
+function onReplicateGroupPick(treatmentId, prefix) {
+    if (!prefix) return;
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    const group = detectReplicateGroups(state.graphNodes).find(g => g.prefix === prefix);
+    if (!group) return;
+    t.vial_prefix = prefix + '#';
+    t.num_replicates = String(group.count);
+    renderTreatmentCard(treatmentId);
+    updateYamlPreview();
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// TAB SWITCHING
+// ────────────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    const idx = ['metadata','stages','treatments'].indexOf(name);
+    document.querySelectorAll('.tab')[idx].classList.add('active');
+    document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// METADATA
+// ────────────────────────────────────────────────────────────────────────────
+
+// Build the Transfer Defaults form dynamically from TRANSFER_OVERRIDE_FIELDS.
+// Groups fields by their schema `section` value; fields with section=null
+// are rendered first with no subsection heading.
+function renderMetadataTransferDefaults() {
+    const container = document.getElementById('meta-transfer-defaults-container');
+    if (!container) return;
+
+    // Partition into no-section group and named sections (preserving order).
+    const noSection = [];
+    const sectionOrder = [];
+    const sectionMap = {};
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        if (!f.section) {
+            noSection.push(f);
+        } else {
+            if (!sectionMap[f.section]) { sectionMap[f.section] = []; sectionOrder.push(f.section); }
+            sectionMap[f.section].push(f);
+        }
+    }
+
+    let html = '';
+    if (noSection.length) html += renderMetaFieldRow(noSection);
+    for (const sec of sectionOrder) {
+        html += `<div class="form-section-title" style="margin-top:1rem;">${escHtml(sec)}</div>`;
+        html += renderMetaFieldRow(sectionMap[sec]);
+    }
+    container.innerHTML = html;
+}
+
+function renderMetaFieldRow(fields) {
+    let html = '<div class="form-row" style="flex-wrap:wrap;">';
+    for (const f of fields) {
+        const elId = 'meta-' + f.key.replace(/_/g, '-');
+        const unitHtml = f.unit ? ` <span class="unit">${escHtml(f.unit)}</span>` : '';
+        if (f.type === 'bool') {
+            html += `<div class="form-group" style="flex:0; min-width:100px;">
+    <label class="form-label">Enable</label>
+    <div class="form-checkbox-row">
+        <input type="checkbox" id="${elId}" onchange="onMetaChange()">
+        <label for="${elId}" style="font-size:0.85rem; cursor:pointer;">${escHtml(f.label)}</label>
+    </div>
+</div>`;
+        } else {
+            const inputType = (f.type === 'float' || f.type === 'int') ? 'number' : 'text';
+            const step = f.type === 'float' ? ' step="0.1"' : f.type === 'int' ? ' step="1"' : '';
+            html += `<div class="form-group">
+    <label class="form-label">${escHtml(f.label)}${unitHtml}</label>
+    <input class="form-input" id="${elId}" type="${inputType}"${step} placeholder="${escHtml(f.placeholder)}" oninput="onMetaChange()">
+</div>`;
+        }
+    }
+    html += '</div>';
+    return html;
+}
+
+function onMetaChange() {
+    const m = state.metadata;
+    m.name           = document.getElementById('meta-name').value.trim();
+    const glSel      = document.getElementById('meta-graph-layout');
+    m.graph_layout   = glSel.value;
+    m.log_file       = document.getElementById('meta-log-file').value.trim();
+    m.transfer_order = document.getElementById('meta-transfer-order').value;
+    m.notes          = document.getElementById('meta-notes').value;
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        const el = document.getElementById('meta-' + f.key.replace(/_/g, '-'));
+        if (!el) continue;
+        if (f.type === 'bool')  m[f.key] = el.checked;
+        else if (f.type === 'float') m[f.key] = parseFloatOrNull(el.value);
+        else if (f.type === 'int')   m[f.key] = parseIntOrNull(el.value);
+        else                         m[f.key] = el.value.trim();
+    }
+    updateYamlPreview();
+}
+
+function loadMetadataToForm() {
+    const m = state.metadata;
+    document.getElementById('meta-name').value = m.name || '';
+    const glSel = document.getElementById('meta-graph-layout');
+    if (glSel) {
+        const filename = _graphLayoutFilename();
+        // Add option if not present (e.g. loaded from YAML before graph list was fetched)
+        if (filename && ![...glSel.options].some(o => o.value === filename)) {
+            const opt = document.createElement('option');
+            opt.value = filename; opt.textContent = filename;
+            glSel.appendChild(opt);
+        }
+        glSel.value = filename;
+    }
+    document.getElementById('meta-log-file').value       = m.log_file || '';
+    document.getElementById('meta-transfer-order').value = m.transfer_order || 'replicate';
+    document.getElementById('meta-notes').value          = m.notes || '';
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        const el = document.getElementById('meta-' + f.key.replace(/_/g, '-'));
+        if (!el) continue;
+        if (f.type === 'bool') el.checked = !!m[f.key];
+        else el.value = m[f.key] != null ? m[f.key] : '';
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// STAGES
+// ────────────────────────────────────────────────────────────────────────────
+function addStage() {
+    state.stages.push({ id: uid(), name: 'stage_' + (state.stages.length + 1), at_h: '0', at_m: '', at_s: '', actions: [] });
+    renderStages();
+    updateYamlPreview();
+}
+
+function removeStage(id) {
+    state.stages = state.stages.filter(s => s.id !== id);
+    renderStages();
+    renderTreatments(); // stage dropdowns need refresh
+    updateYamlPreview();
+}
+
+function moveStage(id, dir) {
+    const i = state.stages.findIndex(s => s.id === id);
+    if (dir === -1 && i === 0) return;
+    if (dir === 1 && i === state.stages.length - 1) return;
+    const tmp = state.stages[i]; state.stages[i] = state.stages[i + dir]; state.stages[i + dir] = tmp;
+    renderStages();
+    updateYamlPreview();
+}
+
+function onStageField(id, field, value) {
+    const s = state.stages.find(s => s.id === id);
+    if (!s) return;
+    s[field] = value;
+    // Update display label without full re-render
+    const nameEl = document.querySelector(`[data-stage-id="${id}"] .stage-name-display`);
+    const atEl   = document.querySelector(`[data-stage-id="${id}"] .stage-at-display`);
+    if (nameEl) nameEl.textContent = s.name || '(unnamed)';
+    if (atEl)   atEl.textContent   = serializeTime(s.at_h, s.at_m, s.at_s);
+    renderStagesSummary();
+    updateStageOrderWarnings();
+    // Refresh treatment stage dropdowns
+    document.querySelectorAll('.stage-select').forEach(sel => {
+        const val = sel.value;
+        updateStageDropdown(sel);
+        sel.value = val;
+    });
+    updateYamlPreview();
+}
+
+function timeToSeconds(s) {
+    return ((parseInt(s.at_h) || 0) * 3600) + ((parseInt(s.at_m) || 0) * 60) + (parseInt(s.at_s) || 0);
+}
+
+function getOutOfOrderStageIds() {
+    const ids = new Set();
+    for (let i = 1; i < state.stages.length; i++) {
+        if (timeToSeconds(state.stages[i]) < timeToSeconds(state.stages[i - 1])) {
+            ids.add(state.stages[i].id);
+        }
+    }
+    return ids;
+}
+
+function updateStageOrderWarnings() {
+    const outOfOrder = getOutOfOrderStageIds();
+
+    const banner = document.getElementById('stages-order-warning');
+    if (banner) {
+        if (outOfOrder.size > 0) {
+            const names = state.stages
+                .filter(s => outOfOrder.has(s.id))
+                .map(s => `"${s.name || '(unnamed)'}" @ ${serializeTime(s.at_h, s.at_m, s.at_s)}`);
+            const plural = outOfOrder.size > 1;
+            banner.style.display = 'flex';
+            banner.querySelector('.warn-msg').textContent =
+                `${plural ? 'Stages' : 'Stage'} ${names.join(', ')} ${plural ? 'start' : 'starts'} before ` +
+                `the preceding stage in the list. The interpreter executes stages in chronological order — ` +
+                `this may cause unexpected timing behavior.`;
+        } else {
+            banner.style.display = 'none';
+        }
+    }
+
+    document.querySelectorAll('.stage-order-warn-badge').forEach(el => {
+        el.style.display = outOfOrder.has(el.dataset.stageId) ? '' : 'none';
+    });
+}
+
+function renderStages() {
+    const collapsedIds = new Set(
+        state.stages
+            .filter(s => { const b = document.getElementById('stage-body-' + s.id); return b && b.style.display === 'none'; })
+            .map(s => s.id)
+    );
+    const outOfOrder = getOutOfOrderStageIds();
+    const container = document.getElementById('stages-list');
+    if (state.stages.length === 0) {
+        container.innerHTML = '<div class="empty-hint">No stages yet. Click "+ Add Stage" to begin.</div>';
+    } else {
+        container.innerHTML = state.stages.map((s, idx) => renderStageCard(s, idx, outOfOrder.has(s.id))).join('');
+    }
+    collapsedIds.forEach(id => {
+        const body = document.getElementById('stage-body-' + id);
+        const header = document.querySelector(`[data-stage-id="${id}"] .stage-header`);
+        const indicator = document.querySelector(`[data-stage-id="${id}"] .stage-collapse-indicator`);
+        if (body) body.style.display = 'none';
+        if (header) header.classList.add('collapsed');
+        if (indicator) indicator.textContent = '▶';
+    });
+    renderStagesSummary();
+    updateStageOrderWarnings();
+}
+
+function renderStagesSummary() {
+    const el = document.getElementById('stages-summary');
+    if (!el) return;
+    if (state.stages.length === 0) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.textContent = state.stages.map(s =>
+        `${s.name || '(unnamed)'} @${serializeTime(s.at_h, s.at_m, s.at_s)}`
+    ).join('  →  ');
+}
+
+function toggleStage(id) {
+    const body = document.getElementById('stage-body-' + id);
+    if (!body) return;
+    const header = document.querySelector(`[data-stage-id="${id}"] .stage-header`);
+    const indicator = document.querySelector(`[data-stage-id="${id}"] .stage-collapse-indicator`);
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : '';
+    if (header) header.classList.toggle('collapsed', isOpen);
+    if (indicator) indicator.textContent = isOpen ? '▶' : '▼';
+}
+
+function renderStageCard(s, idx, isOutOfOrder = false) {
+    const atStr = serializeTime(s.at_h, s.at_m, s.at_s);
+    const actionsHtml = s.actions.map((a, ai) => renderActionItem(s.id, a, ai, s.actions.length)).join('');
+    const addActionOptions = `
+        <option value="">-- select type --</option>
+        <option value="execute_treatment">execute_treatment</option>
+        <option value="heat_stir">heat_stir</option>
+        <option value="transfer">transfer</option>
+        <option value="slack_alert">slack_alert</option>
+        <option value="manual_intervention">manual_intervention</option>
+        <option value="delay">delay</option>
+        <option value="await_command">await_command</option>
+        <option value="exit_await_command">exit_await_command</option>
+        <option value="exchange_atmosphere">exchange_atmosphere</option>
+        <option value="gas_connection">gas_connection</option>`;
+
+    return `
+<div class="stage-card" data-stage-id="${s.id}">
+    <div class="stage-header" onclick="toggleStage('${s.id}')">
+        <div class="stage-title-group">
+            <span class="stage-badge">#${idx + 1}</span>
+            <span class="stage-name-display">${escHtml(s.name || '(unnamed)')}</span>
+            <span class="stage-at-display" style="margin-left:0.25rem;">@ ${escHtml(atStr)}</span>
+            <span class="stage-order-warn-badge" data-stage-id="${s.id}"${isOutOfOrder ? '' : ' style="display:none"'} title="This stage&#39;s start time is earlier than the preceding stage in the list">⚠ out of order</span>
+        </div>
+        <div class="card-actions" onclick="event.stopPropagation()">
+            <button class="btn btn-sm" onclick="moveStage('${s.id}',-1)" title="Move up">↑</button>
+            <button class="btn btn-sm" onclick="moveStage('${s.id}',1)" title="Move down">↓</button>
+            <button class="btn btn-sm btn-danger" onclick="removeStage('${s.id}')">✕</button>
+            <span class="stage-collapse-indicator" style="font-size:0.8rem; margin-left:0.25rem;">▼</span>
+        </div>
+    </div>
+    <div class="stage-body" id="stage-body-${s.id}">
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">Stage Name <span class="req">*</span></label>
+                <input class="form-input" value="${escHtml(s.name)}" oninput="onStageField('${s.id}','name',this.value)" placeholder="e.g. init">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Time Offset (at:) <span class="req">*</span></label>
+                <div class="time-input-group">
+                    <input class="form-input" type="number" min="0" placeholder="0" value="${escHtml(s.at_h)}" oninput="onStageField('${s.id}','at_h',this.value)" style="width:65px;">
+                    <span class="time-label">h</span>
+                    <input class="form-input" type="number" min="0" placeholder="0" value="${escHtml(s.at_m)}" oninput="onStageField('${s.id}','at_m',this.value)" style="width:65px;">
+                    <span class="time-label">m</span>
+                    <input class="form-input" type="number" min="0" placeholder="0" value="${escHtml(s.at_s)}" oninput="onStageField('${s.id}','at_s',this.value)" style="width:65px;">
+                    <span class="time-label">s</span>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                <div class="form-section-title" style="margin:0;">Actions</div>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <select id="add-action-select-${s.id}" class="form-select" style="width:auto; font-size:0.8rem; padding:0.3em 0.5em;">${addActionOptions}</select>
+                    <button class="btn btn-sm btn-primary" onclick="addAction('${s.id}')">+ Add</button>
+                </div>
+            </div>
+            <div id="actions-list-${s.id}">
+                ${actionsHtml || '<div class="empty-hint" style="padding:1rem;">No actions. Add one above.</div>'}
+            </div>
+        </div>
+    </div>
+</div>`;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// ACTIONS
+// ────────────────────────────────────────────────────────────────────────────
+function addAction(stageId) {
+    const sel = document.getElementById('add-action-select-' + stageId);
+    let type = sel.value;
+    if (!type) { showToast('Select an action type first.', 'error'); return; }
+    // strip " (TBD)" suffix
+    type = type.replace(' (TBD)', '');
+    sel.value = '';
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    stage.actions.push(newAction(type));
+    renderStageActions(stageId);
+    updateYamlPreview();
+}
+
+function newAction(type) {
+    const base = { id: uid(), type };
+    switch (type) {
+        case 'execute_treatment':  return { ...base };
+        case 'heat_stir':          return { ...base, hotplate: '', temp: '', rpm: '' };
+        case 'transfer':           return { ...base, source: '', destination: '', volume_mL: '', overrides: newOverrides() };
+        case 'slack_alert':        return { ...base, message: '' };
+        case 'manual_intervention':return { ...base, message: '' };
+        case 'delay':              return { ...base, duration: '' };
+        case 'await_command':      return { ...base, command_file: '', poll_interval: '' };
+        case 'exit_await_command': return { ...base };
+        case 'exchange_atmosphere':return { ...base, vessel: '', method: 'auto', cycles: '3', delay: '5', vacuum_time: '', pump_id: '', volume_mL: '', speed: '', flush_time: '' };
+        case 'gas_connection':     return { ...base, vessel: '', refill: false, vacuum: false };
+        default:                   return base;
+    }
+}
+
+function removeAction(stageId, actionId) {
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    stage.actions = stage.actions.filter(a => a.id !== actionId);
+    renderStageActions(stageId);
+    updateYamlPreview();
+}
+
+function moveAction(stageId, actionId, dir) {
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    const i = stage.actions.findIndex(a => a.id === actionId);
+    if (dir === -1 && i === 0) return;
+    if (dir === 1 && i === stage.actions.length - 1) return;
+    const tmp = stage.actions[i]; stage.actions[i] = stage.actions[i + dir]; stage.actions[i + dir] = tmp;
+    renderStageActions(stageId);
+    updateYamlPreview();
+}
+
+function onActionField(stageId, actionId, field, value) {
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    const action = stage.actions.find(a => a.id === actionId);
+    if (!action) return;
+    if (field.startsWith('override_enable_')) {
+        const key = field.replace('override_enable_', '');
+        action.overrides[key].enabled = value;
+        const inputId = `ov_${actionId}_${key}`;
+        const valInput = document.getElementById(inputId);
+        const inheritedTag = document.getElementById('inh_' + inputId);
+        if (valInput) { valInput.disabled = !value; valInput.style.background = value ? '' : '#f0f0f0'; valInput.style.color = value ? '' : '#aaa'; }
+        if (inheritedTag) inheritedTag.style.display = value ? 'none' : '';
+    } else if (field.startsWith('override_val_')) {
+        const key = field.replace('override_val_', '');
+        action.overrides[key].value = value;
+    } else {
+        action[field] = value;
+    }
+    if (field === 'method') renderStageActions(stageId);
+    updateYamlPreview();
+}
+
+function onGasConnectionField(stageId, actionId, field, value) {
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    const action = stage.actions.find(a => a.id === actionId);
+    if (!action) return;
+    action[field] = value;
+    if (field === 'refill' && value) action.vacuum = false;
+    if (field === 'vacuum' && value) action.refill = false;
+    renderStageActions(stageId);
+    updateYamlPreview();
+}
+function renderStageActions(stageId) {
+    const stage = state.stages.find(s => s.id === stageId);
+    if (!stage) return;
+    const container = document.getElementById('actions-list-' + stageId);
+    if (!container) return;
+    container.innerHTML = stage.actions.length === 0
+        ? '<div class="empty-hint" style="padding:1rem;">No actions. Add one above.</div>'
+        : stage.actions.map((a, ai) => renderActionItem(stageId, a, ai, stage.actions.length)).join('');
+}
+
+function renderActionItem(stageId, a, idx, total) {
+    const badgeClass = {
+        execute_treatment: 'badge-execute', heat_stir: 'badge-heat_stir',
+        transfer: 'badge-transfer', slack_alert: 'badge-slack',
+        manual_intervention: 'badge-manual', delay: 'badge-delay',
+        await_command: 'badge-await', exit_await_command: 'badge-await',
+        exchange_atmosphere: 'badge-gas', gas_connection: 'badge-gas'
+    }[a.type] || 'badge-tbd';
+
+    let bodyHtml = '';
+    switch (a.type) {
+        case 'execute_treatment':
+            bodyHtml = '<div class="form-hint" style="padding:0.5rem 0; color:#555;">Dispatches transfers to all treatments active at this stage. No parameters required.</div>';
+            break;
+        case 'heat_stir':
+            bodyHtml = `
+<div class="form-row">
+    <div class="form-group">
+        <label class="form-label">Vessel Node ID <span class="req">*</span></label>
+        ${nodeSelectHtml(a.hotplate, `onActionField('${stageId}','${a.id}','hotplate',this.value)`)}
+        <div class="form-hint">Vessel connected to the target hotplate</div>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Temp <span class="unit">°C</span> <span class="req">*</span></label>
+        <input class="form-input" type="number" step="1" value="${escHtml(a.temp)}" oninput="onActionField('${stageId}','${a.id}','temp',this.value)" placeholder="80">
+    </div>
+    <div class="form-group">
+        <label class="form-label">RPM <span class="req">*</span></label>
+        <input class="form-input" type="number" step="1" value="${escHtml(a.rpm)}" oninput="onActionField('${stageId}','${a.id}','rpm',this.value)" placeholder="400">
+    </div>
+</div>`;
+            break;
+        case 'transfer':
+            bodyHtml = `
+<div class="form-row">
+    <div class="form-group">
+        <label class="form-label">Source <span class="req">*</span></label>
+        ${nodeSelectHtml(a.source, `onActionField('${stageId}','${a.id}','source',this.value)`)}
+    </div>
+    <div class="form-group">
+        <label class="form-label">Destination <span class="req">*</span></label>
+        ${nodeSelectHtml(a.destination, `onActionField('${stageId}','${a.id}','destination',this.value)`)}
+    </div>
+    <div class="form-group">
+        <label class="form-label">Volume <span class="unit">mL</span> <span class="req">*</span></label>
+        <input class="form-input" type="number" step="0.01" value="${escHtml(a.volume_mL)}" oninput="onActionField('${stageId}','${a.id}','volume_mL',this.value)" placeholder="0.5">
+    </div>
+</div>
+${renderOverrideFields(stageId, a.id, a.overrides, 'action')}`;
+            break;
+        case 'slack_alert':
+        case 'manual_intervention':
+            bodyHtml = `
+<div class="form-group">
+    <label class="form-label">Message <span class="req">*</span></label>
+    <input class="form-input" value="${escHtml(a.message)}" oninput="onActionField('${stageId}','${a.id}','message',this.value)" placeholder="${a.type === 'slack_alert' ? 'Slack message text' : 'Instructions for operator'}">
+    ${a.type === 'manual_intervention' ? '<div class="form-hint">Experiment will pause and wait for keyboard confirmation.</div>' : ''}
+</div>`;
+            break;
+        case 'delay':
+            bodyHtml = `
+<div class="form-group">
+    <label class="form-label">Duration <span class="req">*</span></label>
+    <input class="form-input" value="${escHtml(a.duration)}" oninput="onActionField('${stageId}','${a.id}','duration',this.value)" placeholder="e.g. 5s, 10m, 1h30m">
+    <div class="form-hint">Stage time will advance by this amount. Ensure it does not cause the stage to overlap with the next.</div>
+</div>`;
+            break;
+        case 'await_command':
+            bodyHtml = `
+<div class="form-row">
+    <div class="form-group">
+        <label class="form-label">Command File</label>
+        <input class="form-input" value="${escHtml(a.command_file)}" oninput="onActionField('${stageId}','${a.id}','command_file',this.value)" placeholder="/tmp/medusa_live_commands.yaml">
+    </div>
+    <div class="form-group">
+        <label class="form-label">Poll Interval <span class="unit">s</span></label>
+        <input class="form-input" type="number" step="0.5" min="0" value="${escHtml(a.poll_interval)}" oninput="onActionField('${stageId}','${a.id}','poll_interval',this.value)" placeholder="2.0">
+    </div>
+</div>
+<div class="form-hint">Runner polls the command file and executes actions appended to it live, until an exit_await_command entry arrives. Skipped in dry-run.</div>`;
+            break;
+        case 'exit_await_command':
+            bodyHtml = '<div class="form-hint" style="padding:0.5rem 0; color:#555;">Ends a live command loop when appended to the command file. As a plan action it is a silent no-op. No parameters.</div>';
+            break;
+        case 'exchange_atmosphere': {
+            const showCycles      = a.method !== 'flush';
+            const showDelay       = a.method !== 'pump';
+            const showVacuumTime  = a.method === 'schlenk' || a.method === 'auto';
+            const showPump        = a.method === 'pump' || a.method === 'auto';
+            const showFlush       = a.method === 'flush' || a.method === 'auto';
+            bodyHtml = `
+<div class="form-row">
+    <div class="form-group">
+        <label class="form-label">Vessel <span class="req">*</span></label>
+        ${nodeSelectHtml(a.vessel, `onActionField('${stageId}','${a.id}','vessel',this.value)`)}
+    </div>
+    <div class="form-group">
+        <label class="form-label">Method</label>
+        <select class="form-select" onchange="onActionField('${stageId}','${a.id}','method',this.value)">
+            ${['auto','schlenk','pump','flush'].map(m => `<option value="${m}" ${a.method===m?'selected':''}>${m}</option>`).join('')}
+        </select>
+    </div>
+    ${showCycles ? `<div class="form-group"><label class="form-label">Cycles</label><input class="form-input" type="number" step="1" min="1" value="${escHtml(a.cycles)}" oninput="onActionField('${stageId}','${a.id}','cycles',this.value)" placeholder="3"></div>` : ''}
+    ${showDelay      ? `<div class="form-group"><label class="form-label">Delay <span class="unit">s</span></label><input class="form-input" type="number" step="0.5" min="0" value="${escHtml(a.delay)}" oninput="onActionField('${stageId}','${a.id}','delay',this.value)" placeholder="5"></div>` : ''}
+    ${showVacuumTime ? `<div class="form-group"><label class="form-label">Vacuum Time <span class="unit">s</span></label><input class="form-input" type="number" step="0.5" min="0" value="${escHtml(a.vacuum_time)}" oninput="onActionField('${stageId}','${a.id}','vacuum_time',this.value)" placeholder="= delay"></div>` : ''}
+</div>
+${showPump ? `<div class="form-row">
+    <div class="form-group"><label class="form-label">Pump ID <span class="form-hint" style="font-weight:400">(optional)</span></label><input class="form-input" value="${escHtml(a.pump_id)}" oninput="onActionField('${stageId}','${a.id}','pump_id',this.value)" placeholder="inherited"></div>
+    <div class="form-group"><label class="form-label">Volume <span class="unit">mL</span></label><input class="form-input" type="number" step="0.01" min="0" value="${escHtml(a.volume_mL)}" oninput="onActionField('${stageId}','${a.id}','volume_mL',this.value)" placeholder="1 stroke"></div>
+    <div class="form-group"><label class="form-label">Speed <span class="unit">mL/min</span></label><input class="form-input" type="number" step="0.1" min="0" value="${escHtml(a.speed)}" oninput="onActionField('${stageId}','${a.id}','speed',this.value)" placeholder="inherited"></div>
+</div>` : ''}
+${showFlush ? `<div class="form-row"><div class="form-group"><label class="form-label">Flush Time <span class="unit">s</span></label><input class="form-input" type="number" step="0.5" min="0" value="${escHtml(a.flush_time)}" oninput="onActionField('${stageId}','${a.id}','flush_time',this.value)" placeholder="= delay"></div></div>` : ''}`;
+            break;
+        }
+        case 'gas_connection':
+            bodyHtml = `
+<div class="form-group">
+    <label class="form-label">Vessel Node ID <span class="req">*</span></label>
+    ${nodeSelectHtml(a.vessel, `onActionField('${stageId}','${a.id}','vessel',this.value)`)}
+</div>
+<div class="form-row">
+    <div class="form-group">
+        <label class="form-checkbox"><input type="checkbox" ${a.refill ? 'checked' : ''} onchange="onGasConnectionField('${stageId}','${a.id}','refill',this.checked)"><span>Refill (gas)</span></label>
+    </div>
+    <div class="form-group">
+        <label class="form-checkbox"><input type="checkbox" ${a.vacuum ? 'checked' : ''} onchange="onGasConnectionField('${stageId}','${a.id}','vacuum',this.checked)"><span>Vacuum</span></label>
+    </div>
+</div>
+${a.refill && a.vacuum ? '<div class="form-hint" style="color:#e74c3c;font-weight:700">⚠ Refill and Vacuum cannot both be active.</div>' : ''}`;
+            break;
+    }
+
+    return `
+<div class="action-item">
+    <div class="action-header">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+            <span class="action-type-badge ${badgeClass}">${a.type}</span>
+        </div>
+        <div style="display:flex; gap:0.3rem;">
+            <button class="btn btn-xs" onclick="moveAction('${stageId}','${a.id}',-1)">↑</button>
+            <button class="btn btn-xs" onclick="moveAction('${stageId}','${a.id}',1)">↓</button>
+            <button class="btn btn-xs btn-danger" onclick="removeAction('${stageId}','${a.id}')">✕</button>
+        </div>
+    </div>
+    <div class="action-body">${bodyHtml}</div>
+</div>`;
+}
+
+function renderOverrideFields(stageId, actionId, overrides, context) {
+    const prefix = context === 'action'
+        ? `onActionField('${stageId}','${actionId}'`
+        : `onTreatmentField('${actionId}'`;  // actionId = treatmentId in treatment context
+
+    let html = `<details style="margin-top:0.5rem;"><summary style="cursor:pointer; font-size:0.8rem; font-weight:700; color:#555; margin-bottom:0.5rem;">Transfer Parameter Overrides <span class="inherited-note">(all inherit from metadata if not set)</span></summary><div style="padding-top:0.5rem;">`;
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        const ov = overrides[f.key];
+        const inputId = `ov_${actionId}_${f.key}`;
+        if (f.type === 'bool') {
+            html += `
+<div class="override-row">
+    <input type="checkbox" class="override-checkbox" id="en_${inputId}" ${ov.enabled ? 'checked' : ''}
+        onchange="${prefix},'override_enable_${f.key}',this.checked)">
+    <label class="override-label" for="en_${inputId}">${f.label}</label>
+    <input type="checkbox" id="${inputId}" ${ov.value ? 'checked' : ''} ${!ov.enabled ? 'disabled' : ''}
+        style="width:16px; height:16px; accent-color:#000;"
+        onchange="${prefix},'override_val_${f.key}',this.checked)">
+    <span class="override-inherited-tag" id="inh_${inputId}" style="${ov.enabled ? 'display:none' : ''}">inherited</span>
+</div>`;
+        } else {
+            const step = f.type === 'int' ? '1' : '0.1';
+            html += `
+<div class="override-row">
+    <input type="checkbox" class="override-checkbox" id="en_${inputId}" ${ov.enabled ? 'checked' : ''}
+        onchange="${prefix},'override_enable_${f.key}',this.checked)">
+    <label class="override-label" for="en_${inputId}">${f.label}</label>
+    <input class="form-input" type="${f.type === 'string' ? 'text' : 'number'}" step="${step}"
+        id="${inputId}" value="${escHtml(ov.value)}" ${!ov.enabled ? 'disabled' : ''}
+        style="${!ov.enabled ? 'background:#f0f0f0; color:#aaa;' : ''}"
+        oninput="${prefix},'override_val_${f.key}',this.value)">
+    ${f.unit ? `<span class="override-unit">${f.unit}</span>` : ''}
+    <span class="override-inherited-tag" id="inh_${inputId}" style="${ov.enabled ? 'display:none' : ''}">inherited</span>
+</div>`;
+        }
+    }
+    html += '</div></details>';
+    return html;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// TREATMENTS
+// ────────────────────────────────────────────────────────────────────────────
+function addTreatment() {
+    state.treatments.push({
+        id: uid(), name: 'Treatment ' + (state.treatments.length + 1),
+        vial_mode: 'explicit', vial_prefix: '', num_replicates: '',
+        vials: [], overrides: newOverrides(), stages: []
+    });
+    renderTreatments();
+    updateYamlPreview();
+}
+
+function removeTreatment(id) {
+    state.treatments = state.treatments.filter(t => t.id !== id);
+    renderTreatments();
+    updateYamlPreview();
+}
+
+function onTreatmentField(id, field, value) {
+    const t = state.treatments.find(t => t.id === id);
+    if (!t) return;
+    if (field.startsWith('override_enable_')) {
+        const key = field.replace('override_enable_', '');
+        t.overrides[key].enabled = value;
+        // Update in-place to avoid closing the <details> element
+        const inputId = `ov_${id}_${key}`;
+        const valInput = document.getElementById(inputId);
+        const inheritedTag = document.getElementById('inh_' + inputId);
+        if (valInput) {
+            valInput.disabled = !value;
+            valInput.style.background = value ? '' : '#f0f0f0';
+            valInput.style.color = value ? '' : '#aaa';
+        }
+        if (inheritedTag) inheritedTag.style.display = value ? 'none' : '';
+    } else if (field.startsWith('override_val_')) {
+        const key = field.replace('override_val_', '');
+        t.overrides[key].value = value;
+    } else {
+        t[field] = value;
+        if (field === 'name') {
+            const el = document.querySelector(`[data-treatment-id="${id}"] .card-title`);
+            if (el) el.textContent = value || '(unnamed)';
+        }
+    }
+    updateYamlPreview();
+}
+
+function addVial(treatmentId) {
+    const input = document.getElementById('vial-input-' + treatmentId);
+    const val = input.value.trim();
+    if (!val) return;
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    t.vials.push(val);
+    input.value = '';
+    renderVials(treatmentId);
+    updateYamlPreview();
+}
+
+function removeVial(treatmentId, idx) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    t.vials.splice(idx, 1);
+    renderVials(treatmentId);
+    updateYamlPreview();
+}
+
+function renderVials(treatmentId) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    const container = document.getElementById('vials-' + treatmentId);
+    if (!container) return;
+    container.innerHTML = t.vials.map((v, i) =>
+        `<div class="vial-chip">${escHtml(v)}<button class="vial-chip-remove" onclick="removeVial('${treatmentId}',${i})">✕</button></div>`
+    ).join('');
+}
+
+function onVialModeChange(treatmentId, mode) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    t.vial_mode = mode;
+    // toggle visibility
+    const autoDiv = document.getElementById('vial-auto-' + treatmentId);
+    const explDiv = document.getElementById('vial-explicit-' + treatmentId);
+    if (autoDiv) autoDiv.style.display = mode === 'auto' ? '' : 'none';
+    if (explDiv) explDiv.style.display = mode === 'explicit' ? '' : 'none';
+    updateYamlPreview();
+}
+
+// Treatment stage entries
+function addStageEntry(treatmentId) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    const names = state.stages.map(s => s.name);
+    if (names.length === 0) { showToast('Define stages first.', 'error'); return; }
+    t.stages.push({ id: uid(), stage: names[0], source: '', volume: '' });
+    renderStageEntries(treatmentId);
+    updateYamlPreview();
+}
+
+function removeStageEntry(treatmentId, entryId) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    t.stages = t.stages.filter(e => e.id !== entryId);
+    renderStageEntries(treatmentId);
+    updateYamlPreview();
+}
+
+function onStageEntryField(treatmentId, entryId, field, value) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    const entry = t.stages.find(e => e.id === entryId);
+    if (!entry) return;
+    entry[field] = value;
+    updateYamlPreview();
+}
+
+function renderStageEntries(treatmentId) {
+    const t = state.treatments.find(t => t.id === treatmentId);
+    if (!t) return;
+    const container = document.getElementById('stage-entries-' + treatmentId);
+    if (!container) return;
+    container.innerHTML = t.stages.map(e => renderStageEntry(treatmentId, e)).join('') ||
+        '<div class="form-hint" style="padding:0.5rem 0;">No stage entries. Add one below.</div>';
+}
+
+function renderStageEntry(treatmentId, e) {
+    const stageOptions = state.stages.map(s =>
+        `<option value="${escHtml(s.name)}" ${s.name === e.stage ? 'selected' : ''}>${escHtml(s.name)}</option>`
+    ).join('');
+    return `
+<div class="stage-entry">
+    <div class="stage-entry-header">
+        <span style="font-weight:700; font-size:0.85rem;">Stage Entry</span>
+        <button class="btn btn-xs btn-danger" onclick="removeStageEntry('${treatmentId}','${e.id}')">✕ Remove</button>
+    </div>
+    <div class="form-row">
+        <div class="form-group">
+            <label class="form-label">Stage <span class="req">*</span></label>
+            <select class="form-select stage-select" onchange="onStageEntryField('${treatmentId}','${e.id}','stage',this.value)">
+                ${stageOptions}
+            </select>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Source <span class="req">*</span></label>
+            ${nodeSelectHtml(e.source, `onStageEntryField('${treatmentId}','${e.id}','source',this.value)`)}
+        </div>
+        <div class="form-group">
+            <label class="form-label">Volume <span class="unit">mL</span> <span class="req">*</span></label>
+            <input class="form-input" type="number" step="0.01" value="${escHtml(e.volume)}" oninput="onStageEntryField('${treatmentId}','${e.id}','volume',this.value)" placeholder="1.5">
+        </div>
+    </div>
+</div>`;
+}
+
+function updateStageDropdown(sel) {
+    const currentVal = sel.value;
+    sel.innerHTML = state.stages.map(s =>
+        `<option value="${escHtml(s.name)}">${escHtml(s.name)}</option>`
+    ).join('');
+    sel.value = currentVal;
+}
+
+function renderTreatments() {
+    const collapsedIds = new Set(
+        state.treatments
+            .filter(t => { const b = document.getElementById('card-body-' + t.id); return b && !b.classList.contains('open'); })
+            .map(t => t.id)
+    );
+    const container = document.getElementById('treatments-list');
+    if (state.treatments.length === 0) {
+        container.innerHTML = '<div class="empty-hint">No treatments yet. Click "+ Add Treatment" to begin.</div>';
+        return;
+    }
+    container.innerHTML = state.treatments.map(t => renderTreatmentHtml(t)).join('');
+    collapsedIds.forEach(id => {
+        const body = document.getElementById('card-body-' + id);
+        const header = document.querySelector(`[data-treatment-id="${id}"] .card-header`);
+        if (body) body.classList.remove('open');
+        if (header) header.classList.add('expanded');
+    });
+}
+
+function renderTreatmentCard(id) {
+    const t = state.treatments.find(t => t.id === id);
+    if (!t) return;
+    const el = document.querySelector(`[data-treatment-id="${id}"]`);
+    if (!el) return;
+    el.outerHTML = renderTreatmentHtml(t);
+}
+
+function renderTreatmentHtml(t) {
+    const overridesHtml = renderOverrideFields('', t.id, t.overrides, 'treatment');
+    const stageEntriesHtml = t.stages.map(e => renderStageEntry(t.id, e)).join('') ||
+        '<div class="form-hint" style="padding:0.5rem 0;">No stage entries. Add one below.</div>';
+
+    // Build replicate group picker (only when a graph with vessel nodes is loaded)
+    const rGroups = detectReplicateGroups(state.graphNodes);
+    const rGroupOpts = rGroups.map(g =>
+        `<option value="${escHtml(g.prefix)}"${t.vial_prefix === g.prefix + '#' ? ' selected' : ''}>${escHtml(g.prefix)} (${g.count} replicates)</option>`
+    ).join('');
+    const groupPickerHtml = rGroups.length > 0
+        ? `<div class="form-group" style="margin-bottom:0.75rem;">
+            <label class="form-label">Detect from Graph</label>
+            <select class="form-select" onchange="onReplicateGroupPick('${t.id}',this.value)">
+                <option value="">-- pick a replicate group --</option>${rGroupOpts}
+            </select>
+           </div>`
+        : state.graphNodes.length > 0
+            ? `<div class="form-hint" style="margin-bottom:0.5rem; color:#888; font-style:italic;">No replicate groups (name#n pattern) found in graph.</div>`
+            : '';
+
+    return `
+<div class="card" data-treatment-id="${t.id}">
+    <div class="card-header" onclick="toggleCard('card-body-${t.id}',this)">
+        <div class="card-title">${escHtml(t.name || '(unnamed)')}</div>
+        <div class="card-actions" onclick="event.stopPropagation()">
+            <button class="btn btn-sm btn-danger" onclick="removeTreatment('${t.id}')">✕ Remove</button>
+            <span style="font-size:0.8rem; color:#888; margin-left:0.25rem;">▼</span>
+        </div>
+    </div>
+    <div class="card-body open" id="card-body-${t.id}">
+        <div class="form-section">
+            <div class="form-group">
+                <label class="form-label">Treatment Name <span class="req">*</span></label>
+                <input class="form-input" value="${escHtml(t.name)}" oninput="onTreatmentField('${t.id}','name',this.value)" placeholder="e.g. 50/50">
+            </div>
+        </div>
+
+        <div class="form-section">
+            <div class="form-section-title">Vial Definition</div>
+            <div style="display:flex; gap:1rem; margin-bottom:0.75rem;">
+                <label style="cursor:pointer; font-size:0.875rem; display:flex; align-items:center; gap:0.4rem;">
+                    <input type="radio" name="vial-mode-${t.id}" value="explicit" ${t.vial_mode === 'explicit' ? 'checked' : ''}
+                        onchange="onVialModeChange('${t.id}','explicit')"> Explicit vials list
+                </label>
+                <label style="cursor:pointer; font-size:0.875rem; display:flex; align-items:center; gap:0.4rem;">
+                    <input type="radio" name="vial-mode-${t.id}" value="auto" ${t.vial_mode === 'auto' ? 'checked' : ''}
+                        onchange="onVialModeChange('${t.id}','auto')"> Replicate Group
+                </label>
+            </div>
+
+            <div id="vial-explicit-${t.id}" ${t.vial_mode !== 'explicit' ? 'style="display:none"' : ''}>
+                <div class="vial-list" id="vials-${t.id}">
+                    ${t.vials.map((v, i) => `<div class="vial-chip">${escHtml(v)}<button class="vial-chip-remove" onclick="removeVial('${t.id}',${i})">✕</button></div>`).join('')}
+                </div>
+                <div class="vial-add-row">
+                    ${state.graphNodes.length > 0
+                        ? `<select class="form-select" id="vial-input-${t.id}"><option value="">-- select vessel --</option>${state.graphNodes.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('')}</select>`
+                        : `<input class="form-input" id="vial-input-${t.id}" placeholder="Vial node ID, e.g. 100Vial1" onkeydown="if(event.key==='Enter')addVial('${t.id}')">`
+                    }
+                    <button class="btn btn-sm" onclick="addVial('${t.id}')">+ Add</button>
+                </div>
+            </div>
+
+            <div id="vial-auto-${t.id}" ${t.vial_mode !== 'auto' ? 'style="display:none"' : ''}>
+                ${groupPickerHtml}
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Group Prefix <span class="req">*</span></label>
+                        <input class="form-input" value="${escHtml(t.vial_prefix)}" oninput="onTreatmentField('${t.id}','vial_prefix',this.value)" placeholder="e.g. 5050#">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Num Replicates <span class="req">*</span></label>
+                        <input class="form-input" type="number" min="1" step="1" value="${escHtml(t.num_replicates)}" oninput="onTreatmentField('${t.id}','num_replicates',this.value)" placeholder="3">
+                        ${t.vial_prefix && t.num_replicates ? `<div class="form-hint">→ ${Array.from({length:parseInt(t.num_replicates)||0},(_,i)=>t.vial_prefix+(i+1)).join(', ')}</div>` : ''}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-section">
+            ${overridesHtml}
+        </div>
+
+        <div class="form-section">
+            <div class="form-section-title">Staged Transfers</div>
+            <div id="stage-entries-${t.id}">${stageEntriesHtml}</div>
+            <div style="margin-top:0.75rem;">
+                <button class="btn btn-sm" onclick="addStageEntry('${t.id}')">+ Add Stage Entry</button>
+            </div>
+        </div>
+    </div>
+</div>`;
+}
+
+function toggleCard(bodyId, header) {
+    const body = document.getElementById(bodyId);
+    if (!body) return;
+    const open = body.classList.toggle('open');
+    header.classList.toggle('expanded', !open);
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// YAML SERIALIZATION
+// ────────────────────────────────────────────────────────────────────────────
+function serializeTime(h, m, s) {
+    let result = '';
+    const hv = parseInt(h) || 0;
+    const mv = parseInt(m) || 0;
+    const sv = parseInt(s) || 0;
+    if (hv) result += hv + 'h';
+    if (mv) result += mv + 'm';
+    if (sv) result += sv + 's';
+    return result || '0h';
+}
+
+function parseTime(str) {
+    if (!str) return { at_h: '0', at_m: '', at_s: '' };
+    str = String(str);
+    const h = str.match(/(\d+)h/)?.[1] || '';
+    const m = str.match(/(\d+)m/)?.[1] || '';
+    const s = str.match(/(\d+)s/)?.[1] || '';
+    return { at_h: h, at_m: m, at_s: s };
+}
+
+function buildYamlObject() {
+    const obj = {};
+    const m = state.metadata;
+
+    // metadata
+    const meta = {};
+    if (m.name)           meta.name = m.name;
+    if (m.graph_layout)   meta.graph_layout = m.graph_layout;
+    if (m.log_file)       meta.log_file = m.log_file;
+    if (m.transfer_order) meta.transfer_order = m.transfer_order;
+    if (m.notes)           meta.notes = m.notes;
+    // Transfer defaults — schema-driven
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        const v = m[f.key];
+        if (f.type === 'bool') { if (v) meta[f.key] = true; }
+        else if (v != null && v !== '') {
+            meta[f.key] = f.type === 'float' ? Number(v) : f.type === 'int' ? parseInt(v) : v;
+        }
+    }
+    obj.metadata = meta;
+
+    // experiment
+    obj.experiment = state.stages.map(s => {
+        const stageObj = {
+            stage: s.name,
+            at: serializeTime(s.at_h, s.at_m, s.at_s),
+            actions: s.actions.map(a => buildActionObject(a))
+        };
+        return stageObj;
+    });
+
+    // treatments
+    obj.treatments = state.treatments.map(t => {
+        const tObj = { name: t.name };
+        if (t.vial_mode === 'auto') {
+            if (t.vial_prefix) tObj.vial_prefix = t.vial_prefix;
+            if (t.num_replicates) tObj.num_replicates = parseInt(t.num_replicates);
+        } else {
+            tObj.vials = t.vials.filter(v => v.trim());
+        }
+        // overrides
+        for (const f of TRANSFER_OVERRIDE_FIELDS) {
+            const ov = t.overrides[f.key];
+            if (ov && ov.enabled) {
+                if (f.type === 'bool')   tObj[f.key] = !!ov.value;
+                else if (f.type === 'int')   tObj[f.key] = parseInt(ov.value);
+                else if (f.type === 'float') tObj[f.key] = Number(ov.value);
+                else tObj[f.key] = ov.value;
+            }
+        }
+        tObj.stages = t.stages.map(e => {
+            const eObj = { stage: e.stage };
+            if (e.source) eObj.source = e.source;
+            if (e.volume !== '') eObj.volume = Number(e.volume);
+            return eObj;
+        });
+        return tObj;
+    });
+
+    return obj;
+}
+
+function buildActionObject(a) {
+    const obj = { action: a.type };
+    switch (a.type) {
+        case 'heat_stir':
+            obj.hotplate = a.hotplate;
+            if (a.temp !== '') obj.temp = Number(a.temp);
+            if (a.rpm !== '')  obj.rpm  = Number(a.rpm);
+            break;
+        case 'transfer':
+            obj.source = a.source;
+            obj.destination = a.destination;
+            if (a.volume_mL !== '') obj.volume_mL = Number(a.volume_mL);
+            for (const f of TRANSFER_OVERRIDE_FIELDS) {
+                const ov = a.overrides[f.key];
+                if (ov && ov.enabled) {
+                    if (f.type === 'bool')  obj[f.key] = !!ov.value;
+                    else if (f.type === 'int')  obj[f.key] = parseInt(ov.value);
+                    else if (f.type === 'float') obj[f.key] = Number(ov.value);
+                    else obj[f.key] = ov.value;
+                }
+            }
+            break;
+        case 'slack_alert':
+        case 'manual_intervention':
+            obj.message = a.message;
+            break;
+        case 'delay':
+            obj.duration = a.duration;
+            break;
+        case 'await_command':
+            if (a.command_file)         obj.command_file  = a.command_file;
+            if (a.poll_interval !== '') obj.poll_interval = Number(a.poll_interval);
+            break;
+        case 'exchange_atmosphere':
+            obj.vessel = a.vessel;
+            obj.method = a.method || 'auto';
+            if (a.method !== 'flush' && a.cycles !== '')                          obj.cycles      = parseInt(a.cycles);
+            if (a.method !== 'pump'  && a.delay !== '')                           obj.delay       = Number(a.delay);
+            if ((a.method === 'schlenk' || a.method === 'auto') && a.vacuum_time !== '') obj.vacuum_time = Number(a.vacuum_time);
+            if (a.pump_id)                                                        obj.pump_id     = a.pump_id;
+            if (a.volume_mL !== '')                         obj.volume_mL  = Number(a.volume_mL);
+            if (a.speed !== '')                             obj.speed      = Number(a.speed);
+            if (a.flush_time !== '')                        obj.flush_time = Number(a.flush_time);
+            break;
+        case 'gas_connection':
+            obj.vessel = a.vessel;
+            obj.refill = !!a.refill;
+            obj.vacuum = !!a.vacuum;
+            break;
+    }
+    return obj;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// CODEMIRROR EDITOR
+// ────────────────────────────────────────────────────────────────────────────
+let cmEditor = null;
+let updatingFromEditor = false;
+let editorParseTimer = null;
+
+function initEditor() {
+    cmEditor = CodeMirror(document.getElementById('yaml-editor-cm'), {
+        mode: 'yaml',
+        theme: 'dracula',
+        lineNumbers: true,
+        lineWrapping: false,
+        tabSize: 2,
+        indentWithTabs: false,
+        autofocus: false,
+        value: '# Start editing to see YAML output here...',
+        extraKeys: {
+            'Ctrl-F': 'findPersistent',
+            'Ctrl-G': 'findNext',
+            'Shift-Ctrl-G': 'findPrev',
+        },
+    });
+
+    cmEditor.on('change', function(cm, change) {
+        // Ignore changes triggered by our own setValue calls
+        if (change.origin === 'setValue') return;
+        setEditorStatus('dirty', 'editing…');
+        clearTimeout(editorParseTimer);
+        editorParseTimer = setTimeout(() => onEditorChange(cm.getValue()), 600);
+    });
+
+    attachSearchCountObserver();
+}
+
+function countSearchMatches(query) {
+    if (!query || !cmEditor) return 0;
+    try {
+        let count = 0;
+        const cursor = cmEditor.getSearchCursor(query, CodeMirror.Pos(0, 0), { caseFold: true });
+        while (cursor.findNext()) count++;
+        return count;
+    } catch (e) { return 0; }
+}
+
+function attachSearchCountObserver() {
+    const editorEl = document.getElementById('yaml-editor-cm');
+    const observer = new MutationObserver(mutations => {
+        for (const m of mutations) {
+            for (const node of m.addedNodes) {
+                if (!node.classList || !node.classList.contains('CodeMirror-dialog')) continue;
+                const input = node.querySelector('input[type="text"], input:not([type])');
+                if (!input) continue;
+
+                const countEl = document.createElement('span');
+                countEl.style.cssText = 'margin-left:0.6rem; font-size:0.75rem; font-family:"Roboto Mono",monospace; white-space:nowrap;';
+                input.after(countEl);
+
+                const update = () => {
+                    const q = input.value;
+                    if (!q) { countEl.textContent = ''; return; }
+                    const n = countSearchMatches(q);
+                    countEl.textContent = n === 0 ? '— no matches' : `— ${n} match${n === 1 ? '' : 'es'}`;
+                    countEl.style.color = n === 0 ? '#ff5555' : '#a6e3a1';
+                };
+                input.addEventListener('input', update);
+                update();
+            }
+        }
+    });
+    observer.observe(editorEl, { childList: true, subtree: true });
+}
+
+function onEditorChange(text) {
+    if (typeof jsyaml === 'undefined') return;
+
+    let parsed;
+    try {
+        parsed = jsyaml.load(text);
+    } catch (err) {
+        setEditorStatus('error', 'Syntax error: ' + err.message);
+        return;
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+        setEditorStatus('error', 'Not a YAML mapping');
+        return;
+    }
+
+    updatingFromEditor = true;
+    try {
+        loadFromYamlObject(parsed, null, true);
+        setEditorStatus('ok', 'valid');
+    } catch (err) {
+        setEditorStatus('error', 'Parse error: ' + err.message);
+        console.error('[EDITOR] loadFromYamlObject threw:', err);
+    }
+    updatingFromEditor = false;
+}
+
+function setEditorStatus(type, msg) {
+    const el = document.getElementById('editor-status');
+    el.style.display = msg ? '' : 'none';
+    el.textContent = msg || '';
+    el.className = 'editor-status editor-status-' + type;
+}
+
+function updateYamlPreview() {
+    if (updatingFromEditor) return;  // don't clobber the editor while the user is typing
+    try {
+        const yamlObj = buildYamlObject();
+        const yamlText = jsyaml.dump(yamlObj, { lineWidth: -1, noRefs: true, sortKeys: false });
+        if (cmEditor) {
+            cmEditor.setValue(yamlText);
+            setEditorStatus('ok', 'valid');
+        }
+    } catch (e) {
+        if (cmEditor) cmEditor.setValue('# Error serializing state: ' + e.message);
+        setEditorStatus('error', e.message);
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// LOAD / SAVE
+// ────────────────────────────────────────────────────────────────────────────
+document.getElementById('load-file').addEventListener('change', function(e) {
+    console.log('[LOAD] change event fired', e.target.files);
+    const file = e.target.files[0];
+    if (!file) { console.warn('[LOAD] no file in event'); return; }
+    console.log('[LOAD] reading file:', file.name, 'size:', file.size, 'type:', file.type);
+    showToast('Reading ' + file.name + '…', 'info');
+
+    const input = this;
+    const reader = new FileReader();
+
+    reader.onload = function(ev) {
+        console.log('[LOAD] FileReader.onload fired, content length:', ev.target.result?.length);
+        input.value = '';
+
+        // Check jsyaml is available
+        if (typeof jsyaml === 'undefined') {
+            showToast('ERROR: js-yaml library not loaded. Check network/CSP.', 'error');
+            console.error('[LOAD] jsyaml is undefined — CDN script failed to load');
+            return;
+        }
+
+        let parsed;
+        try {
+            parsed = jsyaml.load(ev.target.result);
+            console.log('[LOAD] YAML parsed OK, top-level keys:', Object.keys(parsed || {}));
+        } catch (err) {
+            showToast('YAML syntax error: ' + err.message, 'error');
+            console.error('[LOAD] jsyaml.load failed:', err);
+            return;
+        }
+
+        if (!parsed || typeof parsed !== 'object') {
+            showToast('File did not parse to a YAML object (got ' + typeof parsed + '). Is this a valid experiment YAML?', 'error');
+            console.error('[LOAD] parsed value is not an object:', parsed);
+            return;
+        }
+
+        try {
+            loadFromYamlObject(parsed, file.name);
+        } catch (err) {
+            showToast('Load failed: ' + err.message, 'error');
+            console.error('[LOAD] loadFromYamlObject threw:', err);
+        }
+    };
+
+    reader.onerror = function(ev) {
+        input.value = '';
+        showToast('Failed to read file: ' + (reader.error?.message || 'unknown error'), 'error');
+        console.error('[LOAD] FileReader.onerror:', reader.error);
+    };
+
+    reader.readAsText(file);
+    console.log('[LOAD] readAsText called');
+});
+
+function loadFromYamlObject(parsed, filename, fromEditor = false) {
+    // metadata
+    const m = parsed.metadata || {};
+    const defaults = buildDefaultMetadata();
+    state.metadata = {
+        ...defaults,
+        name:           m.name || '',
+        // Normalize legacy "config/x.json" paths to bare filenames on load,
+        // so re-saving upgrades the YAML to the new graphs/ convention.
+        graph_layout:   (m.graph_layout || '').split('/').pop(),
+        log_file:       m.log_file || '',
+        transfer_order: m.transfer_order || 'replicate',
+        notes:          m.notes || '',
+    };
+    for (const f of TRANSFER_OVERRIDE_FIELDS) {
+        const val = m[f.key];
+        if (f.type === 'bool') state.metadata[f.key] = !!val;
+        else state.metadata[f.key] = val != null ? val : defaults[f.key];
+    }
+
+    // stages
+    try {
+        state.stages = (parsed.experiment || []).map(s => {
+            const time = parseTime(String(s.at || '0h'));
+            return {
+                id: uid(),
+                name: s.stage || '',
+                at_h: time.at_h, at_m: time.at_m, at_s: time.at_s,
+                actions: (s.actions || []).map(a => loadAction(a))
+            };
+        });
+    } catch (err) {
+        console.error('Error loading stages:', err);
+        showToast('Error loading stages: ' + err.message, 'error');
+        state.stages = [];
+    }
+
+    // treatments
+    try {
+        state.treatments = (parsed.treatments || []).map(t => {
+            const overrides = newOverrides();
+            for (const f of TRANSFER_OVERRIDE_FIELDS) {
+                if (t[f.key] !== undefined) {
+                    overrides[f.key] = { enabled: true, value: t[f.key] };
+                }
+            }
+            return {
+                id: uid(),
+                name: t.name || '',
+                vial_mode: t.vials ? 'explicit' : 'auto',
+                vial_prefix: t.vial_prefix || '',
+                num_replicates: t.num_replicates != null ? String(t.num_replicates) : '',
+                vials: t.vials || [],
+                overrides,
+                stages: (t.stages || []).map(e => ({
+                    id: uid(), stage: e.stage || '', source: e.source || '', volume: e.volume != null ? String(e.volume) : ''
+                }))
+            };
+        });
+    } catch (err) {
+        console.error('Error loading treatments:', err);
+        showToast('Error loading treatments: ' + err.message, 'error');
+        state.treatments = [];
+    }
+
+    try { loadMetadataToForm(); } catch (err) { console.error('Error in loadMetadataToForm:', err); if (!fromEditor) showToast('Error populating form: ' + err.message, 'error'); }
+    try { renderStages(); }       catch (err) { console.error('Error in renderStages:', err);       if (!fromEditor) showToast('Error rendering stages: ' + err.message, 'error'); }
+    try { renderTreatments(); }   catch (err) { console.error('Error in renderTreatments:', err);   if (!fromEditor) showToast('Error rendering treatments: ' + err.message, 'error'); }
+    if (!fromEditor) {
+        try { updateYamlPreview(); } catch (err) { console.error('Error in updateYamlPreview:', err); }
+        if (filename) showToast('Loaded: ' + filename, 'success');
+        // Auto-load graph nodes if graph_layout is set in the loaded YAML
+        const layoutFilename = _graphLayoutFilename();
+        if (layoutFilename) {
+            loadGraphNodes(layoutFilename);  // async — re-renders stages/treatments when done
+        }
+    }
+}
+
+function loadAction(a) {
+    const type = a.action || 'execute_treatment';
+    const base = { id: uid(), type };
+    switch (type) {
+        case 'heat_stir':
+            return { ...base, hotplate: a.hotplate || '', temp: a.temp != null ? String(a.temp) : '', rpm: a.rpm != null ? String(a.rpm) : '' };
+        case 'transfer': {
+            const overrides = newOverrides();
+            for (const f of TRANSFER_OVERRIDE_FIELDS) {
+                if (a[f.key] !== undefined) overrides[f.key] = { enabled: true, value: a[f.key] };
+            }
+            return { ...base, source: a.source || '', destination: a.destination || '', volume_mL: a.volume_mL != null ? String(a.volume_mL) : '', overrides };
+        }
+        case 'slack_alert':
+        case 'manual_intervention':
+            return { ...base, message: a.message || '' };
+        case 'delay':
+            return { ...base, duration: a.duration || '' };
+        case 'await_command':
+            return { ...base, command_file: a.command_file || '', poll_interval: a.poll_interval != null ? String(a.poll_interval) : '' };
+        case 'exchange_atmosphere':
+            return { ...base, vessel: a.vessel || '', method: a.method || 'auto', cycles: a.cycles != null ? String(a.cycles) : '3', delay: a.delay != null ? String(a.delay) : '5', vacuum_time: a.vacuum_time != null ? String(a.vacuum_time) : '', pump_id: a.pump_id || '', volume_mL: a.volume_mL != null ? String(a.volume_mL) : '', speed: a.speed != null ? String(a.speed) : '', flush_time: a.flush_time != null ? String(a.flush_time) : '' };
+        case 'gas_connection':
+            return { ...base, vessel: a.vessel || '', refill: !!a.refill, vacuum: !!a.vacuum };
+        default:
+            return base;
+    }
+}
+
+function saveYaml() {
+    try {
+        const yamlObj = buildYamlObject();
+        const yamlText = jsyaml.dump(yamlObj, { lineWidth: -1, noRefs: true, sortKeys: false });
+        const blob = new Blob([yamlText], { type: 'text/yaml' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (state.metadata.name || 'experiment').replace(/[^a-z0-9_\-\.]/gi, '_') + '.yaml';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('YAML saved.', 'success');
+    } catch (e) {
+        showToast('Error saving YAML: ' + e.message, 'error');
+    }
+}
+
+function copyYaml() {
+    const text = cmEditor ? cmEditor.getValue() : '';
+    navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard.', 'info'));
+}
+
+function newExperiment() {
+    if (!confirm('Start a new experiment? Unsaved changes will be lost.')) return;
+    state = { metadata: buildDefaultMetadata(), stages: [], treatments: [],
+              graphNodes: state.graphNodes, graphFiles: state.graphFiles };
+    renderMetadataTransferDefaults();
+    loadMetadataToForm();
+    renderStages();
+    renderTreatments();
+    updateYamlPreview();
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// TOAST
+// ────────────────────────────────────────────────────────────────────────────
+function showToast(msg, type = 'info') {
+    const container = document.getElementById('toast-container');
+    const div = document.createElement('div');
+    div.className = 'toast toast-' + type;
+    div.textContent = msg;
+    container.appendChild(div);
+    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity 0.4s'; setTimeout(() => div.remove(), 400); }, 3000);
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// UTILS
+// ────────────────────────────────────────────────────────────────────────────
+function escHtml(str) {
+    if (str == null) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function parseFloatOrNull(v) { const n = parseFloat(v); return isNaN(n) ? null : n; }
+function parseIntOrNull(v)   { const n = parseInt(v);   return isNaN(n) ? null : n; }
+
+// ────────────────────────────────────────────────────────────────────────────
+// FILE BROWSER
+// ────────────────────────────────────────────────────────────────────────────
+let currentOpenFile = null, currentFilePath = '', availableDirectories = [];
+
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+async function loadYamlEditorConfig() {
+    try {
+        const res = await fetch('api/config');
+        const cfg = await res.json();
+        const name = cfg.device_name || 'Device';
+        document.getElementById('device-name').textContent = name;
+        document.getElementById('modal-device-name').textContent = name;
+        if (!cfg.device_url) {
+            const btn = document.getElementById('device-btn');
+            btn.disabled = true;
+            btn.title = 'No device URL configured';
+        }
+    } catch (e) { console.error('Failed to load config', e); }
+}
+
+async function openFileBrowser() {
+    document.getElementById('file-browser-modal').classList.add('active');
+    currentFilePath = '';
+    updateCurrentFileInfo();
+    await loadDirectories();
+}
+
+function updateCurrentFileInfo() {
+    const container = document.getElementById('current-file-info');
+    if (currentOpenFile) {
+        container.innerHTML = `<div class="current-file-indicator">
+            <span>📄 Editing: <strong>${currentOpenFile}</strong></span>
+            <button class="btn btn-sm" onclick="saveToCurrentFile()">💾 Save</button>
+        </div>`;
+        document.getElementById('save-as-filename').value = currentOpenFile.split('/').pop();
+    } else {
+        container.innerHTML = '';
+    }
+}
+
+async function loadDirectories() {
+    const listEl = document.getElementById('file-list');
+    listEl.innerHTML = '<div class="empty-state"><p class="empty-state-text">Loading...</p></div>';
+    try {
+        const res = await fetch('/files/directories');
+        const data = await res.json();
+        if (data.error) {
+            listEl.innerHTML = `<div class="empty-state"><p class="empty-state-text" style="color:#dc3545">${data.error}</p></div>`;
+            return;
+        }
+        availableDirectories = data.directories || [];
+        currentFilePath = '';
+        renderBreadcrumb('');
+        renderDirectoryList(availableDirectories);
+    } catch (e) {
+        listEl.innerHTML = `<div class="empty-state"><p class="empty-state-text" style="color:#dc3545">Failed to connect: ${e.message}</p></div>`;
+    }
+}
+
+async function loadFileList(directory) {
+    const listEl = document.getElementById('file-list');
+    listEl.innerHTML = '<div class="empty-state"><p class="empty-state-text">Loading...</p></div>';
+    try {
+        const res = await fetch('/files/list/' + encodeURIComponent(directory) + '?pattern=*.yaml');
+        const data = await res.json();
+        if (data.error) {
+            listEl.innerHTML = `<div class="empty-state"><p class="empty-state-text" style="color:#dc3545">${data.error}</p></div>`;
+            return;
+        }
+        currentFilePath = directory;
+        renderBreadcrumb(directory);
+        renderFileList(data.files || [], directory);
+    } catch (e) {
+        listEl.innerHTML = `<div class="empty-state"><p class="empty-state-text" style="color:#dc3545">Failed to load files: ${e.message}</p></div>`;
+    }
+}
+
+function renderBreadcrumb(path) {
+    const bc = document.getElementById('file-breadcrumb');
+    if (!path) {
+        bc.innerHTML = `<span class="breadcrumb-current">📁 Directories</span>`;
+        return;
+    }
+    const parts = path.split('/').filter(p => p);
+    let html = `<span class="breadcrumb-item" onclick="loadDirectories()">📁 Directories</span>`;
+    let accumulated = '';
+    parts.forEach((part, i) => {
+        accumulated += (accumulated ? '/' : '') + part;
+        const isLast = i === parts.length - 1;
+        html += `<span class="breadcrumb-sep">/</span>`;
+        if (isLast) {
+            html += `<span class="breadcrumb-current">${part}</span>`;
+        } else {
+            html += `<span class="breadcrumb-item" onclick="loadFileList('${accumulated}')">${part}</span>`;
+        }
+    });
+    bc.innerHTML = html;
+}
+
+function renderDirectoryList(directories) {
+    const listEl = document.getElementById('file-list');
+    if (!directories || directories.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><p class="empty-state-text">No directories available</p></div>';
+        return;
+    }
+    listEl.innerHTML = directories.map(dir => `<div class="file-item" onclick="loadFileList('${dir}')">
+        <div class="file-item-info">
+            <span class="file-item-icon">📁</span>
+            <span class="file-item-name">${dir}</span>
+        </div>
+    </div>`).join('');
+}
+
+function renderFileList(files, directory) {
+    const listEl = document.getElementById('file-list');
+    if (!files || files.length === 0) {
+        listEl.innerHTML = '<div class="empty-state"><p class="empty-state-text">No YAML files found</p></div>';
+        return;
+    }
+    files.sort((a, b) => a.localeCompare(b));
+    listEl.innerHTML = files.map(filename => {
+        const fullPath = directory + '/' + filename;
+        return `<div class="file-item">
+            <div class="file-item-info" onclick="openFile('${fullPath}')">
+                <span class="file-item-icon">📄</span>
+                <span class="file-item-name">${filename}</span>
+            </div>
+            <div class="file-item-actions">
+                <button class="btn btn-sm" onclick="event.stopPropagation(); openFile('${fullPath}')">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); confirmDelete('${fullPath}')">🗑️</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function openFile(filepath) {
+    try {
+        showToast('Loading ' + filepath.split('/').pop() + '...', 'info');
+        const res = await fetch('/files/get/' + encodeURIComponent(filepath));
+        const data = await res.json();
+        if (data.error) { showToast(data.error, 'error'); return; }
+        const content = data.content || data;
+        loadFromYamlObject(content, filepath.split('/').pop());
+        currentOpenFile = filepath;
+        updateCurrentFileInfo();
+        closeModal('file-browser-modal');
+        showToast('Opened ' + filepath.split('/').pop(), 'success');
+    } catch (e) {
+        showToast('Failed to open file: ' + e.message, 'error');
+    }
+}
+
+async function confirmDelete(filepath) {
+    if (!confirm(`Delete "${filepath.split('/').pop()}"?\n\nThis cannot be undone.`)) return;
+    try {
+        const res = await fetch('/files/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filepath })
+        });
+        const data = await res.json();
+        if (data.error) {
+            showToast(data.error, 'error');
+        } else {
+            showToast('Deleted ' + filepath.split('/').pop(), 'success');
+            if (currentOpenFile === filepath) { currentOpenFile = null; updateCurrentFileInfo(); }
+            if (currentFilePath) { loadFileList(currentFilePath); } else { loadDirectories(); }
+        }
+    } catch (e) { showToast('Delete failed: ' + e.message, 'error'); }
+}
+
+async function saveToCurrentFile() {
+    if (!currentOpenFile) { showToast('No file open', 'warning'); return; }
+    await saveFileAs(currentOpenFile);
+}
+
+async function saveAsFile() {
+    let filename = document.getElementById('save-as-filename').value.trim();
+    if (!filename) { showToast('Enter a filename', 'warning'); return; }
+    if (!filename.endsWith('.yaml') && !filename.endsWith('.yml')) filename += '.yaml';
+    if (!currentFilePath) {
+        if (availableDirectories.length === 0) { showToast('No directories available', 'error'); return; }
+        currentFilePath = availableDirectories.includes('experiments') ? 'experiments' : availableDirectories[0];
+        showToast(`Saving to ${currentFilePath}/`, 'info');
+    }
+    await saveFileAs(currentFilePath + '/' + filename);
+}
+
+async function saveFileAs(filepath) {
+    try {
+        const yamlObj = buildYamlObject();
+        const res = await fetch('/files/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filepath, content: yamlObj })
+        });
+        const data = await res.json();
+        if (data.error) {
+            showToast(data.error, 'error');
+        } else {
+            currentOpenFile = filepath;
+            updateCurrentFileInfo();
+            const wasOverwritten = data.overwritten ? ' (overwritten)' : '';
+            showToast('Saved to ' + filepath.split('/').pop() + wasOverwritten, 'success');
+            const dir = filepath.substring(0, filepath.lastIndexOf('/'));
+            if (dir === currentFilePath) { loadFileList(currentFilePath); }
+        }
+    } catch (e) { showToast('Save failed: ' + e.message, 'error'); }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// COLLAPSE / EXPAND ALL
+// ────────────────────────────────────────────────────────────────────────────
+function collapseAllStages() {
+    state.stages.forEach(s => {
+        const body = document.getElementById('stage-body-' + s.id);
+        const header = document.querySelector(`[data-stage-id="${s.id}"] .stage-header`);
+        const indicator = document.querySelector(`[data-stage-id="${s.id}"] .stage-collapse-indicator`);
+        if (body && body.style.display !== 'none') {
+            body.style.display = 'none';
+            if (header) header.classList.add('collapsed');
+            if (indicator) indicator.textContent = '▶';
+        }
+    });
+}
+
+function expandAllStages() {
+    state.stages.forEach(s => {
+        const body = document.getElementById('stage-body-' + s.id);
+        const header = document.querySelector(`[data-stage-id="${s.id}"] .stage-header`);
+        const indicator = document.querySelector(`[data-stage-id="${s.id}"] .stage-collapse-indicator`);
+        if (body) {
+            body.style.display = '';
+            if (header) header.classList.remove('collapsed');
+            if (indicator) indicator.textContent = '▼';
+        }
+    });
+}
+
+function collapseAllTreatments() {
+    state.treatments.forEach(t => {
+        const body = document.getElementById('card-body-' + t.id);
+        const header = document.querySelector(`[data-treatment-id="${t.id}"] .card-header`);
+        if (body && body.classList.contains('open')) {
+            body.classList.remove('open');
+            if (header) header.classList.add('expanded');
+        }
+    });
+}
+
+function expandAllTreatments() {
+    state.treatments.forEach(t => {
+        const body = document.getElementById('card-body-' + t.id);
+        const header = document.querySelector(`[data-treatment-id="${t.id}"] .card-header`);
+        if (body) {
+            body.classList.add('open');
+            if (header) header.classList.remove('expanded');
+        }
+    });
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// YAML PANEL EXPAND
+// ────────────────────────────────────────────────────────────────────────────
+let yamlExpanded = false;
+
+function toggleYamlExpand() {
+    yamlExpanded = !yamlExpanded;
+    const panel = document.querySelector('.preview-panel');
+    const btn = document.getElementById('yaml-expand-btn');
+    panel.classList.toggle('yaml-expanded', yamlExpanded);
+    btn.textContent = yamlExpanded ? '⊟ Collapse' : '⊞ Expand';
+    if (cmEditor) cmEditor.refresh();
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// KEYBOARD SHORTCUTS
+// ────────────────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        if (currentOpenFile) {
+            saveToCurrentFile();
+        } else {
+            openFileBrowser();
+        }
+    }
+    // Prevent browser find from firing when CodeMirror has focus (CM handles it via extraKeys)
+    if (e.ctrlKey && e.key === 'f' && cmEditor && cmEditor.hasFocus()) {
+        e.preventDefault();
+    }
+});
+
+// ────────────────────────────────────────────────────────────────────────────
+// SCHEMA EDITOR
+// ────────────────────────────────────────────────────────────────────────────
+let schemaCmEditor = null, schemaParseTimer = null;
+
+function setSchemaEditorStatus(type, msg) {
+    const el = document.getElementById('schema-editor-status');
+    el.style.display = msg ? '' : 'none';
+    el.textContent = msg || '';
+    el.className = 'editor-status editor-status-' + type;
+}
+
+async function openSchemaEditor() {
+    try {
+        const res = await fetch('api/schema');
+        const data = await res.json();
+        if (data.error) { showToast('Failed to load schema: ' + data.error, 'error'); return; }
+        document.getElementById('schema-editor-modal').classList.add('active');
+        document.getElementById('schema-path-hint').textContent = data.path || '';
+        if (!schemaCmEditor) {
+            schemaCmEditor = CodeMirror(document.getElementById('schema-editor-cm'), {
+                mode: 'yaml',
+                theme: 'dracula',
+                lineNumbers: true,
+                tabSize: 2,
+                indentWithTabs: false,
+                extraKeys: {
+                    'Ctrl-F': 'findPersistent',
+                    'Ctrl-G': 'findNext',
+                    'Shift-Ctrl-G': 'findPrev',
+                },
+            });
+            schemaCmEditor.on('change', function(cm, change) {
+                if (change.origin === 'setValue') return;
+                setSchemaEditorStatus('dirty', 'editing…');
+                clearTimeout(schemaParseTimer);
+                schemaParseTimer = setTimeout(() => validateSchemaText(cm.getValue()), 600);
+            });
+        }
+        schemaCmEditor.setValue(data.content);
+        setSchemaEditorStatus('ok', 'valid');
+        setTimeout(() => schemaCmEditor.refresh(), 50);
+    } catch (e) {
+        showToast('Failed to load schema: ' + e.message, 'error');
+    }
+}
+
+function closeSchemaEditor() { closeModal('schema-editor-modal'); }
+
+function validateSchemaText(text) {
+    try {
+        const parsed = jsyaml.load(text);
+        if (!parsed || typeof parsed !== 'object') {
+            setSchemaEditorStatus('error', 'Not a YAML mapping');
+            return false;
+        }
+        setSchemaEditorStatus('ok', 'valid');
+        return true;
+    } catch (err) {
+        setSchemaEditorStatus('error', 'Syntax error: ' + err.message);
+        return false;
+    }
+}
+
+async function saveSchema() {
+    if (!schemaCmEditor) return;
+    clearTimeout(schemaParseTimer);
+    const text = schemaCmEditor.getValue();
+    if (!validateSchemaText(text)) { showToast('Fix schema errors before saving', 'error'); return; }
+    try {
+        const res = await fetch('api/schema', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content: text }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) { showToast('Save failed: ' + (data.error || res.status), 'error'); return; }
+        // The schema is injected server-side, so reload the page to apply it —
+        // stash the current experiment so no work is lost.
+        try {
+            sessionStorage.setItem('medusa_yaml_restore', JSON.stringify({
+                yaml: cmEditor ? cmEditor.getValue() : '',
+                file: currentOpenFile,
+            }));
+        } catch (e) { /* stash is best-effort */ }
+        location.reload();
+    } catch (e) {
+        showToast('Save failed: ' + e.message, 'error');
+    }
+}
+
+function restoreAfterSchemaReload() {
+    let stash = null;
+    try {
+        stash = sessionStorage.getItem('medusa_yaml_restore');
+        sessionStorage.removeItem('medusa_yaml_restore');
+    } catch (e) { return; }
+    if (!stash) return;
+    try {
+        const { yaml: yamlText, file } = JSON.parse(stash);
+        if (yamlText && !yamlText.startsWith('# Start editing')) {
+            const parsed = jsyaml.load(yamlText);
+            if (parsed && typeof parsed === 'object') loadFromYamlObject(parsed, file || null);
+        }
+        if (file) currentOpenFile = file;
+        showToast('Schema saved and applied.', 'success');
+    } catch (e) {
+        console.error('Failed to restore experiment after schema reload:', e);
+        showToast('Schema saved, but restoring the experiment failed — reload your YAML.', 'error');
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────────────────────────────────────────
+loadYamlEditorConfig();
+loadGraphFiles();
+initEditor();
+renderMetadataTransferDefaults();
+loadMetadataToForm();
+renderStages();
+renderTreatments();
+updateYamlPreview();
+restoreAfterSchemaReload();
+</script>
+</body>
+</html>

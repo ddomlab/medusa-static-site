@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEDUSA Control Panel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Roboto Mono', monospace;
+            background: #fdfdfd;
+            color: #111;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            height: 100vh;
+            gap: 0;
+        }
+
+        /* Header */
+        .header {
+            grid-column: 1 / -1;
+            background: #fff;
+            border-bottom: 3px solid #000;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            background: #28a745;
+            border: 2px solid #000;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: #fff;
+            border-right: 3px solid #000;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-section {
+            border-bottom: 2px solid #000;
+        }
+
+        .sidebar-title {
+            padding: 0.875rem 1rem;
+            background: #f8f8f8;
+            border-bottom: 2px solid #000;
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .nav-button {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            width: 100%;
+            padding: 0.875rem 1rem;
+            background: #fff;
+            border: none;
+            border-bottom: 2px solid #333;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #111;
+            text-decoration: none;
+        }
+
+        .nav-button:last-child {
+            border-bottom: none;
+        }
+
+        .nav-button:hover {
+            background: #f0f0f0;
+            padding-left: 1.25rem;
+        }
+
+        .nav-button:active {
+            background: #e8e8e8;
+        }
+
+        .nav-icon {
+            font-size: 1.25rem;
+            min-width: 24px;
+        }
+
+        /* Main content */
+        .main-content {
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .status-monitor {
+            background: #fff;
+            border: 3px solid #000;
+            box-shadow: 4px 4px 0 #888;
+            padding: 0;
+            margin-bottom: 1.5rem;
+        }
+
+        .monitor-header {
+            background: #000;
+            color: #fff;
+            padding: 0.875rem 1rem;
+            border-bottom: 2px solid #000;
+            font-weight: 700;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .monitor-content {
+            padding: 1.5rem;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .status-card {
+            background: #f8f8f8;
+            border: 2px solid #333;
+            padding: 0.875rem 1rem;
+            box-shadow: 2px 2px 0 #ccc;
+        }
+
+        .status-card-label {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-bottom: 0.5rem;
+            color: #666;
+        }
+
+        .status-card-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+        }
+
+        .placeholder-text {
+            color: #888;
+            font-size: 0.875rem;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        /* Experiment control panel */
+        .control-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .panel-block {
+            background: #fff;
+            border: 3px solid #000;
+            box-shadow: 4px 4px 0 #888;
+        }
+
+        .panel-header {
+            background: #000;
+            color: #fff;
+            padding: 0.75rem 1rem;
+            font-weight: 700;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .panel-body {
+            padding: 1.25rem;
+        }
+
+        /* Status cards */
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        .status-card {
+            background: #f8f8f8;
+            border: 2px solid #333;
+            padding: 0.875rem 1rem;
+            box-shadow: 2px 2px 0 #ccc;
+        }
+
+        .status-card-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #666;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-card-value {
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border: 2px solid #000;
+            flex-shrink: 0;
+        }
+
+        .dot-running { background: #28a745; }
+        .dot-stopped { background: #ccc; }
+        .dot-busy    { background: #f0a500; }
+
+        /* Launch controls */
+        .launch-row {
+            display: flex;
+            gap: 0.75rem;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+
+        .launch-options {
+            margin-top: 1rem;
+        }
+
+        .eln-input {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            padding: 0.75rem 0.875rem;
+            border: 2px solid #333;
+            background: #f8f8f8;
+            width: 100%;
+        }
+
+        .eln-input:disabled {
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .eln-input::placeholder {
+            font-weight: 400;
+            color: #aaa;
+        }
+
+        .eln-label {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            flex-shrink: 0;
+        }
+
+        .eln-combo {
+            position: relative;
+            width: 11rem;
+        }
+
+        .eln-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #fff;
+            border: 2px solid #333;
+            box-shadow: 3px 3px 0 #888;
+            max-height: 14rem;
+            overflow-y: auto;
+            z-index: 20;
+        }
+
+        .eln-dropdown.visible {
+            display: block;
+        }
+
+        .eln-dropdown-item {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+
+        .eln-dropdown-item:last-child {
+            border-bottom: none;
+        }
+
+        .eln-dropdown-item:hover,
+        .eln-dropdown-item.active {
+            background: #f0f0f0;
+        }
+
+        .eln-dropdown-empty {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.75rem;
+            color: #888;
+            font-style: italic;
+        }
+
+        .eln-label-text {
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #666;
+        }
+
+        .program-select {
+            flex: 1;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            padding: 0.75rem 0.875rem;
+            border: 2px solid #333;
+            background: #f8f8f8;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23000' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.875rem center;
+            padding-right: 2.25rem;
+            cursor: pointer;
+        }
+
+        .program-select:disabled {
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .action-btn {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            padding: 0.75rem 1.5rem;
+            border: 2px solid #000;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .action-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background: #000;
+            color: #fff;
+            box-shadow: 3px 3px 0 #555;
+        }
+
+        .btn-start:not(:disabled):hover {
+            background: #222;
+            box-shadow: 1px 1px 0 #555;
+            transform: translate(2px, 2px);
+        }
+
+        .btn-preview {
+            background: #fff;
+            color: #000;
+            box-shadow: 3px 3px 0 #aaa;
+        }
+
+        .btn-preview:not(:disabled):hover {
+            background: #f0f0f0;
+            box-shadow: 1px 1px 0 #aaa;
+            transform: translate(2px, 2px);
+        }
+
+        .btn-stop {
+            background: #c0392b;
+            color: #fff;
+            border-color: #c0392b;
+            box-shadow: 3px 3px 0 #7b241c;
+        }
+
+        .btn-stop:not(:disabled):hover {
+            background: #a93226;
+            box-shadow: 1px 1px 0 #7b241c;
+            transform: translate(2px, 2px);
+        }
+
+        .btn-busy {
+            background: #888;
+            color: #fff;
+            border-color: #888;
+            box-shadow: 3px 3px 0 #555;
+        }
+
+        .error-msg {
+            margin-top: 0.75rem;
+            padding: 0.625rem 0.875rem;
+            background: #fdf0f0;
+            border: 2px solid #c0392b;
+            font-size: 0.8rem;
+            color: #c0392b;
+            display: none;
+        }
+
+        /* Graph note under the launch row */
+        .graph-note {
+            margin-top: 0.75rem;
+            padding: 0.5rem 0.75rem;
+            border: 2px solid #777;
+            background: #f4f4f4;
+            font-size: 0.75rem;
+            color: #333;
+            display: none;
+        }
+
+        .graph-note.visible { display: block; }
+
+        .graph-note.warn {
+            border-color: #f0a500;
+            background: #fff8e1;
+            color: #7a5400;
+            font-weight: 700;
+        }
+
+        /* Graph-change confirmation modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.visible { display: flex; }
+
+        .modal {
+            background: #fff;
+            border: 3px solid #000;
+            box-shadow: 6px 6px 0 #000;
+            max-width: 40rem;
+            width: calc(100% - 3rem);
+        }
+
+        .modal-header {
+            background: #f0a500;
+            color: #000;
+            padding: 0.75rem 1rem;
+            border-bottom: 3px solid #000;
+            font-weight: 700;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .modal-body {
+            padding: 1rem;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+
+        .modal-message { margin-bottom: 0.875rem; }
+
+        .modal-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.75rem;
+            margin-bottom: 0.875rem;
+        }
+
+        .modal-table th,
+        .modal-table td {
+            border: 2px solid #000;
+            padding: 0.375rem 0.5rem;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .modal-table th {
+            background: #111;
+            color: #fff;
+            width: 8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .modal-hash { color: #555; }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+        }
+
+        /* Manual intervention banner */
+        .intervention-banner {
+            display: none;
+            background: #fff8e1;
+            border: 3px solid #f0a500;
+            box-shadow: 4px 4px 0 #c47d00;
+        }
+
+        .intervention-banner.visible {
+            display: block;
+        }
+
+        .intervention-header {
+            background: #f0a500;
+            color: #000;
+            padding: 0.75rem 1rem;
+            font-weight: 700;
+            font-size: 0.875rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .intervention-body {
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .intervention-message {
+            flex: 1;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .btn-continue {
+            background: #f0a500;
+            color: #000;
+            border-color: #c47d00;
+            box-shadow: 3px 3px 0 #c47d00;
+        }
+
+        .btn-continue:not(:disabled):hover {
+            background: #d4930a;
+            box-shadow: 1px 1px 0 #c47d00;
+            transform: translate(2px, 2px);
+        }
+
+        /* Log panel */
+        .log-panel pre {
+            margin: 0;
+            padding: 1rem;
+            background: #111;
+            color: #e0e0e0;
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            min-height: 8rem;
+            max-height: 16rem;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .log-empty-msg {
+            color: #666;
+            font-style: italic;
+        }
+
+        .panel-toggle {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .panel-toggle:hover {
+            background: #222;
+        }
+
+        #log-tail.collapsed {
+            display: none;
+        }
+
+        /* Ports line (live valve/pump state) */
+        .ports-line {
+            margin-top: 1rem;
+            padding: 0.625rem 0.875rem;
+            background: #f0f7ff;
+            border: 2px solid #4682B4;
+            font-size: 0.8rem;
+            font-weight: 700;
+            word-break: break-word;
+        }
+
+        .ports-line.na {
+            background: #f8f8f8;
+            border-color: #999;
+            color: #888;
+            font-weight: 400;
+        }
+
+        /* Steps + connections panels */
+        .panel-row {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        .steps-list, .conn-list {
+            max-height: 18rem;
+            overflow-y: auto;
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+
+        .step-row {
+            display: flex;
+            gap: 0.625rem;
+            padding: 0.125rem 0.75rem;
+            border-bottom: 1px solid #eee;
+            align-items: baseline;
+        }
+
+        .step-num {
+            min-width: 2.25rem;
+            text-align: right;
+            font-weight: 700;
+            color: #666;
+            flex-shrink: 0;
+        }
+
+        .step-vol {
+            margin-left: auto;
+            font-weight: 700;
+            color: #4682B4;
+            white-space: nowrap;
+            padding-left: 0.625rem;
+        }
+
+        .step-done {
+            color: #aaa;
+        }
+
+        .step-done .step-num, .step-done .step-vol {
+            color: #bbb;
+        }
+
+        .step-current {
+            background: #28a745;
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .step-current .step-num, .step-current .step-vol {
+            color: #fff;
+        }
+
+        .stage-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.625rem;
+            padding: 0.3rem 0.75rem;
+            background: #333;
+            color: #fff;
+            font-weight: 700;
+            border-bottom: 2px solid #000;
+        }
+
+        .stage-at {
+            color: #bbb;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+
+        .conn-device {
+            padding: 0.375rem 0.75rem;
+            background: #f8f8f8;
+            border-bottom: 2px solid #333;
+            font-weight: 700;
+        }
+
+        .conn-port {
+            display: flex;
+            gap: 0.625rem;
+            padding: 0.125rem 0.75rem 0.125rem 1.25rem;
+            border-bottom: 1px solid #eee;
+        }
+
+        .conn-port-num {
+            min-width: 1.5rem;
+            text-align: right;
+            font-weight: 700;
+            color: #4682B4;
+            flex-shrink: 0;
+        }
+
+        .conn-port-active {
+            background: #28a745;
+            color: #fff;
+            font-weight: 700;
+        }
+
+        .conn-port-active .conn-port-num {
+            color: #fff;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .sidebar {
+                border-right: none;
+                border-bottom: 3px solid #000;
+            }
+
+            .panel-row {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" style="width: 1.4rem; height: 1.4rem; vertical-align: middle; margin-right: 0.5rem;">
+                    <circle cx="50" cy="35" r="20"/>
+                    <path d="M30 55 Q20 80 15 95 M40 55 Q35 75 30 95 M50 55 L50 95 M60 55 Q65 75 70 95 M70 55 Q80 80 85 95"/>
+                </svg>
+                MEDUSA
+            </h1>
+            <div class="header-status">
+                <div class="status-indicator"></div>
+                <span>ONLINE</span>
+            </div>
+        </div>
+
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <div class="sidebar-title">Navigation</div>
+                <a href="/graph" class="nav-button">
+                    <span class="nav-icon">🔌</span>
+                    <span>Graph Editor</span>
+                </a>
+                <a href="/logs" class="nav-button">
+                    <span class="nav-icon">📋</span>
+                    <span>Log Viewer</span>
+                </a>
+                <a href="/program" class="nav-button">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Program Editor</span>
+                </a>
+                <!-- <a href="/live" class="nav-button">
+                    <span class="nav-icon">🎮</span>
+                    <span>Live Control</span>
+                </a> -->
+            </div>
+            <div class="sidebar-section">
+                <div class="sidebar-title">External Tools</div>
+                <a href="https://pth.ddomlab.org/pth/dashboard" target="_blank" class="nav-button">
+                    <span class="nav-icon">🌡️</span>
+                    <span>PTH Sensor</span>
+                </a>
+                <a href="/camera" class="nav-button">
+                    <span class="nav-icon">📷</span>
+                    <span>Camera</span>
+                </a>
+                <a href="/camera-live" class="nav-button">
+                    <span class="nav-icon">🎥</span>
+                    <span>Camera Live</span>
+                </a>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="control-panel">
+
+                <!-- Status monitor -->
+                <div class="panel-block">
+                    <div class="panel-header">Experiment Status</div>
+                    <div class="panel-body">
+                        <div class="status-grid">
+                            <div class="status-card">
+                                <div class="status-card-label">Status</div>
+                                <div class="status-card-value" id="stat-status">
+                                    <span class="dot dot-stopped" id="stat-dot"></span>
+                                    <span id="stat-label">STOPPED</span>
+                                </div>
+                            </div>
+                            <div class="status-card">
+                                <div class="status-card-label">PID</div>
+                                <div class="status-card-value" id="stat-pid">—</div>
+                            </div>
+                            <div class="status-card">
+                                <div class="status-card-label">Elapsed</div>
+                                <div class="status-card-value" id="stat-elapsed">—</div>
+                            </div>
+                        </div>
+                        <div class="ports-line na" id="ports-line">ports: n/a</div>
+                    </div>
+                </div>
+
+                <!-- Manual intervention banner -->
+                <div class="intervention-banner" id="intervention-banner">
+                    <div class="intervention-header">⚠ Manual Intervention Required</div>
+                    <div class="intervention-body">
+                        <div class="intervention-message" id="intervention-message"></div>
+                        <button class="action-btn btn-continue" id="continue-btn">Continue</button>
+                    </div>
+                </div>
+
+                <!-- Launch controls -->
+                <div class="panel-block">
+                    <div class="panel-header">Launch Program</div>
+                    <div class="panel-body">
+                        <div class="launch-row">
+                            <select class="program-select" id="program-select">
+                                <option value="">Loading programs…</option>
+                            </select>
+                            <button class="action-btn btn-start" id="action-btn" disabled>▶ START</button>
+                            <button class="action-btn btn-preview" id="compile-btn" disabled
+                                    title="Dry-run: compile and log every step without touching hardware">⚙ COMPILE</button>
+                            <button class="action-btn btn-preview" id="sim-btn" disabled
+                                    title="Run against the Medusa simulation environment">▷ SIMULATE</button>
+                        </div>
+                        <div class="launch-row launch-options">
+                            <div class="eln-label">
+                                <span class="eln-label-text">ELN Experiment ID</span>
+                                <div class="eln-combo">
+                                    <input type="text" class="eln-input" id="eln-input" placeholder="optional" autocomplete="off">
+                                    <div class="eln-dropdown" id="eln-dropdown"></div>
+                                </div>
+                            </div>
+                            <div class="eln-label">
+                                <span class="eln-label-text">Steps</span>
+                                <input type="text" class="eln-input" id="steps-input"
+                                       placeholder="e.g. 1:5 30:36" autocomplete="off"
+                                       style="width: 11rem;">
+                            </div>
+                            <div class="eln-label">
+                                <span class="eln-label-text">Random Seed</span>
+                                <input type="text" class="eln-input" id="seed-input"
+                                       placeholder="optional" autocomplete="off"
+                                       style="width: 8rem;"
+                                       title="Seed for the run's random ordering; recorded in the compiled YAML header">
+                            </div>
+                        </div>
+                        <div class="graph-note" id="graph-note"></div>
+                        <div class="error-msg" id="error-msg"></div>
+                    </div>
+                </div>
+
+                <!-- Compiled steps + machine layout -->
+                <div class="panel-row">
+                    <div class="panel-block">
+                        <div class="panel-header" id="steps-header">Compiled Steps</div>
+                        <div class="steps-list" id="steps-list">
+                            <div class="placeholder-text">No compiled program.</div>
+                        </div>
+                    </div>
+                    <div class="panel-block">
+                        <div class="panel-header">Connections</div>
+                        <div class="conn-list" id="conn-list">
+                            <div class="placeholder-text">No graph for current run.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live log tail -->
+                <div class="panel-block">
+                    <div class="panel-header panel-toggle" id="log-toggle">
+                        <span>MEDUSA Output</span>
+                        <span id="log-caret">▸</span>
+                    </div>
+                    <pre id="log-tail" class="collapsed"><span class="log-empty-msg">No log yet.</span></pre>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+    (() => {
+        const elDot          = document.getElementById('stat-dot');
+        const elLabel        = document.getElementById('stat-label');
+        const elPid          = document.getElementById('stat-pid');
+        const elElapsed      = document.getElementById('stat-elapsed');
+        const elSelect       = document.getElementById('program-select');
+        const elElnInput     = document.getElementById('eln-input');
+        const elStepsInput   = document.getElementById('steps-input');
+        const elSeedInput    = document.getElementById('seed-input');
+        const elElnDropdown  = document.getElementById('eln-dropdown');
+        const elBtn          = document.getElementById('action-btn');
+        const elCompileBtn   = document.getElementById('compile-btn');
+        const elSimBtn       = document.getElementById('sim-btn');
+        const elError        = document.getElementById('error-msg');
+        const headerDot      = document.querySelector('.status-indicator');
+        const elIntervention = document.getElementById('intervention-banner');
+        const elIntMsg       = document.getElementById('intervention-message');
+        const elContBtn      = document.getElementById('continue-btn');
+        const elLogTail      = document.getElementById('log-tail');
+        const elLogToggle    = document.getElementById('log-toggle');
+        const elLogCaret     = document.getElementById('log-caret');
+        const elPorts        = document.getElementById('ports-line');
+        const elStepsHeader  = document.getElementById('steps-header');
+        const elStepsList    = document.getElementById('steps-list');
+        const elConnList     = document.getElementById('conn-list');
+        const elGraphNote    = document.getElementById('graph-note');
+        const elGraphModal   = document.getElementById('graph-modal');
+        const elGraphMsg     = document.getElementById('graph-modal-message');
+        const elGraphProgram = document.getElementById('graph-modal-program');
+        const elGraphPrev    = document.getElementById('graph-modal-prev');
+        const elGraphNow     = document.getElementById('graph-modal-now');
+        const elGraphCancel  = document.getElementById('graph-modal-cancel');
+        const elGraphConfirm = document.getElementById('graph-modal-confirm');
+
+        let state = { running: false, pid: null, started_at: null, intervention: null };
+        let elapsedTimer = null;
+        let lastLogLines = [];
+        let compiledData = null;
+        let currentStep = -1;   // 1-based; -1 = unknown
+
+        // ── helpers ─────────────────────────────────────────────────────────
+
+        function showError(msg) {
+            elError.textContent = msg;
+            elError.style.display = 'block';
+        }
+
+        function clearError() {
+            elError.style.display = 'none';
+        }
+
+        // ── last-used graph ─────────────────────────────────────────────────
+        // The runner records which machine graph the device last ran live with
+        // (any program), plus a hash of that graph's contents.
+        // /control/graph-check compares the selected program's graph to it,
+        // so a swapped graph file — or an edit to the same file — is visible
+        // before anything touches hardware.
+
+        function shortHash(h) {
+            return h ? h.replace(/^sha256:/, '').slice(0, 8) : '—';
+        }
+
+        function describeGraph(layout, hash, when) {
+            const parts = [layout || '(none)', shortHash(hash)];
+            if (when) parts.push(when.replace('T', ' ').replace('+00:00', ' UTC'));
+            return parts.join('  ·  ');
+        }
+
+        async function refreshGraphNote() {
+            const yaml_file = elSelect.value;
+            if (!yaml_file) {
+                elGraphNote.className = 'graph-note';
+                return;
+            }
+            let d;
+            try {
+                const r = await fetch('/control/graph-check?yaml_file=' + encodeURIComponent(yaml_file));
+                d = await r.json();
+                if (!r.ok) throw new Error();
+            } catch (e) {
+                elGraphNote.className = 'graph-note';
+                return;
+            }
+            elGraphNote.className = 'graph-note visible' + (d.changed ? ' warn' : '');
+            if (d.changed) {
+                elGraphNote.textContent = '⚠ ' + d.message;
+            } else if (d.status === 'ok') {
+                elGraphNote.textContent = '⬡ Graph ' + describeGraph(d.graph_layout, d.graph_hash)
+                    + '  — same as last live run';
+            } else if (d.status === 'new') {
+                elGraphNote.textContent = '⬡ Graph ' + describeGraph(d.graph_layout, d.graph_hash)
+                    + '  — no previous run recorded';
+            } else {
+                elGraphNote.textContent = '⬡ ' + d.message;
+            }
+        }
+
+        function confirmGraphChange(check) {
+            const prev = check.previous || {};
+            elGraphMsg.textContent = check.message || 'This program is set to use a different machine graph than the last live run on this device.';
+            elGraphProgram.textContent = check.program;
+            elGraphPrev.textContent = describeGraph(prev.graph_layout, prev.graph_hash, prev.last_used)
+                + (prev.program ? '  ·  ' + prev.program : '');
+            elGraphNow.textContent = describeGraph(check.graph_layout, check.graph_hash);
+            elGraphModal.classList.add('visible');
+
+            return new Promise((resolve) => {
+                function close(answer) {
+                    elGraphModal.classList.remove('visible');
+                    elGraphCancel.removeEventListener('click', onCancel);
+                    elGraphConfirm.removeEventListener('click', onConfirm);
+                    document.removeEventListener('keydown', onKey);
+                    resolve(answer);
+                }
+                const onCancel  = () => close(false);
+                const onConfirm = () => close(true);
+                const onKey     = (e) => { if (e.key === 'Escape') close(false); };
+                elGraphCancel.addEventListener('click', onCancel);
+                elGraphConfirm.addEventListener('click', onConfirm);
+                document.addEventListener('keydown', onKey);
+            });
+        }
+
+        function fmtElapsed(isoStart) {
+            const secs = Math.floor((Date.now() - new Date(isoStart).getTime()) / 1000);
+            if (secs < 0) return '0:00:00';
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = secs % 60;
+            return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        }
+
+        function applyState(s) {
+            state = s;
+
+            if (s.intervention) {
+                elIntMsg.textContent = s.intervention.message;
+                elIntervention.classList.add('visible');
+                elContBtn.disabled = false;
+            } else {
+                elIntervention.classList.remove('visible');
+            }
+
+            if (s.running) {
+                elDot.className    = 'dot dot-running';
+                elLabel.textContent = s.intervention ? 'WAITING' : 'RUNNING';
+                elPid.textContent  = s.pid ?? '—';
+                headerDot.style.background = s.intervention ? '#f0a500' : '#28a745';
+
+                clearInterval(elapsedTimer);
+                if (s.started_at) {
+                    elElapsed.textContent = fmtElapsed(s.started_at);
+                    elapsedTimer = setInterval(() => {
+                        elElapsed.textContent = fmtElapsed(s.started_at);
+                    }, 1000);
+                } else {
+                    elElapsed.textContent = '—';
+                }
+
+                elSelect.disabled   = true;
+                elElnInput.disabled = true;
+                elStepsInput.disabled = true;
+                elSeedInput.disabled  = true;
+                elBtn.textContent   = '■ STOP';
+                elBtn.className     = 'action-btn btn-stop';
+                elBtn.disabled      = false;
+                elCompileBtn.disabled = true;
+                elSimBtn.disabled     = true;
+            } else {
+                elDot.className    = 'dot dot-stopped';
+                elLabel.textContent = 'STOPPED';
+                elPid.textContent  = '—';
+                elElapsed.textContent = '—';
+                headerDot.style.background = '#ccc';
+
+                clearInterval(elapsedTimer);
+
+                elSelect.disabled   = false;
+                elElnInput.disabled = false;
+                elStepsInput.disabled = false;
+                elSeedInput.disabled  = false;
+                elBtn.textContent   = '▶ START';
+                elBtn.className     = 'action-btn btn-start';
+                elBtn.disabled      = (elSelect.value === '');
+                elCompileBtn.disabled = (elSelect.value === '');
+                elSimBtn.disabled     = (elSelect.value === '');
+            }
+        }
+
+        function setBusy(msg) {
+            elDot.className    = 'dot dot-busy';
+            elLabel.textContent = msg;
+            headerDot.style.background = '#f0a500';
+            elSelect.disabled  = true;
+            elElnInput.disabled = true;
+            elStepsInput.disabled = true;
+            elSeedInput.disabled  = true;
+            elBtn.className    = 'action-btn btn-busy';
+            elBtn.disabled     = true;
+            elCompileBtn.disabled = true;
+            elSimBtn.disabled     = true;
+            clearInterval(elapsedTimer);
+        }
+
+        // ── poll status ──────────────────────────────────────────────────────
+
+        async function pollStatus() {
+            try {
+                const r = await fetch('/control/status');
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                applyState(await r.json());
+            } catch (e) {
+                // silently keep last known state; header dot turns grey on real outage
+            }
+        }
+
+        async function pollLogs() {
+            try {
+                const r = await fetch('/control/logs?n=100');
+                if (!r.ok) return;
+                const d = await r.json();
+                lastLogLines = d.lines;
+                if (d.lines.length === 0) {
+                    elLogTail.innerHTML = '<span class="log-empty-msg">No log yet.</span>';
+                } else {
+                    elLogTail.textContent = d.lines.join('\n');
+                    elLogTail.scrollTop = elLogTail.scrollHeight;
+                }
+                updateCurrentStep();
+                renderSteps();
+            } catch (e) { /* ignore */ }
+        }
+
+        // ── hardware ports ───────────────────────────────────────────────────
+
+        function portsFromLogs(lines) {
+            // fallback: medusa core's DEBUG 'Set device <name> to port <port>' lines
+            const re = /Set device (\S+) to port (\S+)/;
+            const map = {};
+            for (const line of lines) {
+                const m = re.exec(line);
+                if (m) map[m[1]] = m[2];
+            }
+            return map;
+        }
+
+        let portsMap = {};   // device name -> current port (as strings)
+
+        async function pollHardware() {
+            let map = {};
+            let source = '';
+            try {
+                const r = await fetch('/control/hardware');
+                if (r.ok) {
+                    const d = await r.json();
+                    if (d.available) {
+                        const st = d.state ?? {};
+                        // {"valves": {...}, "pumps": {...}} or a flat mapping
+                        const groups = Object.values(st).some(v => v && typeof v === 'object')
+                            ? Object.values(st) : [st];
+                        for (const g of groups) {
+                            if (g && typeof g === 'object')
+                                for (const [k, v] of Object.entries(g)) map[k] = String(v);
+                        }
+                        source = 'state file';
+                    }
+                }
+            } catch (e) { /* fall through to log parsing */ }
+            if (Object.keys(map).length === 0) {
+                map = portsFromLogs(lastLogLines);
+                source = 'from logs';
+            }
+            portsMap = map;
+            const items = Object.entries(map).map(([k, v]) => `${k}:${v}`);
+            if (items.length) {
+                elPorts.textContent = `ports (${source}): ${items.join('  ')}`;
+                elPorts.classList.remove('na');
+            } else {
+                elPorts.textContent = 'ports: n/a';
+                elPorts.classList.add('na');
+            }
+            renderConnections();   // active-port highlight follows the live state
+        }
+
+        // ── compiled steps ───────────────────────────────────────────────────
+
+        const STEP_RE = /(?:Executing|Skipping) .*?Step (\d+)\/(\d+)/;
+        let stepsRenderKey = '';
+
+        function updateCurrentStep() {
+            for (let i = lastLogLines.length - 1; i >= 0; i--) {
+                const m = STEP_RE.exec(lastLogLines[i]);
+                if (m) { currentStep = parseInt(m[1], 10); return; }
+            }
+        }
+
+        async function pollCompiled() {
+            try {
+                const r = await fetch('/control/compiled');
+                if (!r.ok) return;
+                compiledData = await r.json();
+                renderSteps();
+            } catch (e) { /* ignore */ }
+        }
+
+        function renderSteps() {
+            if (!compiledData || !compiledData.available) {
+                elStepsHeader.textContent = 'Compiled Steps';
+                elStepsList.innerHTML = '<div class="placeholder-text">No compiled program.</div>';
+                stepsRenderKey = '';
+                return;
+            }
+            const steps = compiledData.steps ?? [];
+            const key = `${compiledData.name}|${steps.length}|${currentStep}`;
+            if (key === stepsRenderKey) return;   // avoid flicker when nothing changed
+            stepsRenderKey = key;
+
+            const pos = currentStep > 0 ? currentStep : '–';
+            elStepsHeader.textContent =
+                `Compiled Steps — ${compiledData.name ?? '?'} (${pos}/${compiledData.total_steps})`;
+
+            let prevStage;
+            elStepsList.innerHTML = steps.map((s, i) => {
+                let rows = '';
+                if (i === 0 || s.stage !== prevStage) {
+                    prevStage = s.stage;
+                    const at = s.at != null
+                        ? `<span class="stage-at">at ${escapeHtml(String(s.at))}</span>` : '';
+                    rows += `<div class="stage-row"><span>▸ ${escapeHtml(String(s.stage ?? '?'))}</span>${at}</div>`;
+                }
+                const n = i + 1;
+                const cls = n === currentStep ? 'step-row step-current'
+                          : n < currentStep  ? 'step-row step-done' : 'step-row';
+                const body = s.action === 'transfer'
+                    ? `${escapeHtml(s.source ?? '?')} → ${escapeHtml(s.destination ?? '?')}` +
+                      `<span class="step-vol">${escapeHtml(String(s.volume_mL ?? '?'))} mL</span>`
+                    : escapeHtml(s.action ?? '?');
+                return rows + `<div class="${cls}"><span class="step-num">${n}</span><span>${body}</span></div>`;
+            }).join('');
+        }
+
+        // ── connections (machine layout) ─────────────────────────────────────
+
+        let connData = null;
+        let connRenderKey = '';
+
+        async function pollConnections() {
+            try {
+                const r = await fetch('/control/connections');
+                if (!r.ok) return;
+                connData = await r.json();
+                renderConnections();
+            } catch (e) { /* ignore */ }
+        }
+
+        function renderConnections() {
+            if (!connData || !connData.available || !(connData.devices ?? []).length) {
+                elConnList.innerHTML = '<div class="placeholder-text">No graph for current run.</div>';
+                connRenderKey = '';
+                return;
+            }
+            const key = JSON.stringify([connData.devices, portsMap]);
+            if (key === connRenderKey) return;   // avoid flicker when nothing changed
+            connRenderKey = key;
+
+            elConnList.innerHTML = connData.devices.map(dev => {
+                const active = portsMap[dev.name];
+                return `<div class="conn-device">${escapeHtml(dev.name ?? '?')}</div>` +
+                    (dev.ports ?? []).map(p => {
+                        const isActive = active !== undefined && String(p.port) === String(active);
+                        const cls = isActive ? 'conn-port conn-port-active' : 'conn-port';
+                        return `<div class="${cls}"><span class="conn-port-num">${escapeHtml(String(p.port))}.</span>` +
+                            `${escapeHtml(p.target ?? '—')}</div>`;
+                    }).join('');
+            }).join('');
+        }
+
+        // ── load program list ────────────────────────────────────────────────
+
+        async function loadPrograms() {
+            try {
+                const r = await fetch('/api/files/programs?pattern=*.yaml');
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const data = await r.json();
+                const files = data.files ?? [];
+
+                elSelect.innerHTML = files.length
+                    ? '<option value="">— select a program —</option>' +
+                      files.map(f => `<option value="${f}">${f}</option>`).join('')
+                    : '<option value="">No .yaml files found</option>';
+            } catch (e) {
+                elSelect.innerHTML = '<option value="">Failed to load programs</option>';
+            }
+            // Re-apply button enable/disable based on selection
+            if (!state.running) elBtn.disabled = (elSelect.value === '');
+        }
+
+        // ── ELN experiment lookup ───────────────────────────────────────────
+
+        const ELN_EXPERIMENTS_URL = '/eln/experiments';
+        const ELN_SEARCH_DEBOUNCE_MS = 350;
+
+        let elnDebounceTimer = null;
+        let elnAbortController = null;
+        let elnItems = [];
+
+        function isIntegerString(s) {
+            return /^\d+$/.test(s);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderElnDropdown(items) {
+            elnItems = items;
+            elElnDropdown.innerHTML = items.length
+                ? items.map((exp, i) =>
+                    `<div class="eln-dropdown-item" data-index="${i}">${escapeHtml(String(exp.id))} - ${escapeHtml(exp.title ?? '')}</div>`
+                  ).join('')
+                : '<div class="eln-dropdown-empty">No matches</div>';
+            elElnDropdown.classList.add('visible');
+        }
+
+        function hideElnDropdown() {
+            elElnDropdown.classList.remove('visible');
+            elnItems = [];
+        }
+
+        async function fetchElnExperiments(query) {
+            if (elnAbortController) elnAbortController.abort();
+            elnAbortController = new AbortController();
+
+            const url = query
+                ? `${ELN_EXPERIMENTS_URL}?q=${encodeURIComponent(query)}`
+                : ELN_EXPERIMENTS_URL;
+
+            try {
+                const r = await fetch(url, { signal: elnAbortController.signal });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const data = await r.json();
+                renderElnDropdown(Array.isArray(data) ? data : (data.results ?? []));
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    elElnDropdown.innerHTML = '<div class="eln-dropdown-empty">Failed to load experiments</div>';
+                    elElnDropdown.classList.add('visible');
+                }
+            }
+        }
+
+        function scheduleElnSearch(query) {
+            clearTimeout(elnDebounceTimer);
+            elnDebounceTimer = setTimeout(() => fetchElnExperiments(query), ELN_SEARCH_DEBOUNCE_MS);
+        }
+
+        elElnInput.addEventListener('input', () => {
+            const val = elElnInput.value.trim();
+            clearTimeout(elnDebounceTimer);
+
+            if (isIntegerString(val)) {
+                // Manual ID entry — no lookup needed.
+                hideElnDropdown();
+            } else {
+                scheduleElnSearch(val);
+            }
+        });
+
+        elElnInput.addEventListener('focus', () => {
+            const val = elElnInput.value.trim();
+            if (!isIntegerString(val)) fetchElnExperiments(val);
+        });
+
+        elElnInput.addEventListener('blur', () => {
+            // Delay so a click on a dropdown item registers before it disappears.
+            setTimeout(hideElnDropdown, 150);
+        });
+
+        elElnInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') hideElnDropdown();
+        });
+
+        elElnDropdown.addEventListener('mousedown', (e) => {
+            const item = e.target.closest('.eln-dropdown-item');
+            if (!item) return;
+            e.preventDefault(); // keep focus on the input instead of triggering blur first
+            const exp = elnItems[Number(item.dataset.index)];
+            if (exp) elElnInput.value = exp.id;
+            hideElnDropdown();
+        });
+
+        // ── actions ──────────────────────────────────────────────────────────
+
+        elSelect.addEventListener('change', () => {
+            refreshGraphNote();
+            if (!state.running) {
+                elBtn.disabled        = (elSelect.value === '');
+                elCompileBtn.disabled = (elSelect.value === '');
+                elSimBtn.disabled     = (elSelect.value === '');
+            }
+        });
+
+        async function launchExperiment(mode, busyLabel) {
+            clearError();
+            const yaml_file = elSelect.value;
+            if (!yaml_file || state.running) return;
+            const stepsRaw = elStepsInput.value.trim();
+            let stepsList = null;
+            if (stepsRaw) {
+                stepsList = stepsRaw.split(/\s+/);
+                if (!stepsList.every(t => /^(\d+(:\d*)?|:\d+)$/.test(t))) {
+                    showError('Invalid step range — use N, N:M, N: (to end), or :M (from start)');
+                    return;
+                }
+            }
+            const seedRaw = elSeedInput.value.trim();
+            if (seedRaw && !/^-?\d+$/.test(seedRaw)) {
+                showError('Random seed must be an integer');
+                return;
+            }
+            setBusy(busyLabel);
+            try {
+                const elnRaw = elElnInput.value.trim();
+                const body = { yaml_file, mode };
+                if (isIntegerString(elnRaw)) body.eln_id = parseInt(elnRaw, 10);
+                if (stepsList) body.steps = stepsList;
+                if (seedRaw) body.seed = parseInt(seedRaw, 10);
+                let r = await fetch('/control/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                let d = await r.json();
+                // The server refuses the first attempt when the machine graph
+                // differs from the device's last live run; retry once
+                // with the user's explicit acknowledgement.
+                if (r.status === 409 && d.reason === 'graph_changed') {
+                    if (!await confirmGraphChange(d.graph_check)) {
+                        await pollStatus();   // restores the idle controls
+                        return;
+                    }
+                    body.ack_graph = true;
+                    r = await fetch('/control/start', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                    d = await r.json();
+                }
+                if (!r.ok) showError(d.error ?? 'Start failed');
+            } catch (e) {
+                showError('Network error');
+            }
+            await pollStatus();
+            refreshGraphNote();
+        }
+
+        elBtn.addEventListener('click', async () => {
+            clearError();
+            if (state.running) {
+                // STOP
+                setBusy('STOPPING…');
+                try {
+                    const r = await fetch('/control/stop', { method: 'POST' });
+                    const d = await r.json();
+                    if (!r.ok) showError(d.error ?? 'Stop failed');
+                } catch (e) {
+                    showError('Network error');
+                }
+                await pollStatus();
+            } else {
+                await launchExperiment('live', 'STARTING…');
+            }
+        });
+
+        elCompileBtn.addEventListener('click', () => launchExperiment('dry_run', 'COMPILING…'));
+        elSimBtn.addEventListener('click', () => launchExperiment('sim', 'SIMULATING…'));
+
+        elLogToggle.addEventListener('click', () => {
+            const collapsed = elLogTail.classList.toggle('collapsed');
+            elLogCaret.textContent = collapsed ? '▸' : '▾';
+            if (!collapsed) elLogTail.scrollTop = elLogTail.scrollHeight;
+        });
+
+        elContBtn.addEventListener('click', async () => {
+            elContBtn.disabled = true;
+            try {
+                const r = await fetch('/control/continue', { method: 'POST' });
+                if (!r.ok) {
+                    const d = await r.json();
+                    showError(d.error ?? 'Continue failed');
+                    elContBtn.disabled = false;
+                }
+            } catch (e) {
+                showError('Network error');
+                elContBtn.disabled = false;
+            }
+            await pollStatus();
+        });
+
+        // ── init ─────────────────────────────────────────────────────────────
+
+        pollStatus();
+        pollLogs().then(pollHardware);
+        loadPrograms();
+        pollCompiled();
+        pollConnections();
+        setInterval(pollStatus, 3000);
+        setInterval(pollLogs, 2000);
+        setInterval(pollHardware, 3000);
+        setInterval(pollCompiled, 5000);
+        setInterval(pollConnections, 10000);
+    })();
+    </script>
+    <!-- Graph-change confirmation -->
+    <div class="modal-overlay" id="graph-modal">
+        <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="graph-modal-title">
+            <div class="modal-header" id="graph-modal-title">⚠ Different Machine Graph</div>
+            <div class="modal-body">
+                <div class="modal-message" id="graph-modal-message"></div>
+                <table class="modal-table">
+                    <tr><th>Program</th><td id="graph-modal-program"></td></tr>
+                    <tr><th>Last live run</th><td id="graph-modal-prev"></td></tr>
+                    <tr><th>Now</th><td id="graph-modal-now"></td></tr>
+                </table>
+                <div class="modal-actions">
+                    <button class="action-btn" id="graph-modal-cancel">Cancel</button>
+                    <button class="action-btn btn-start" id="graph-modal-confirm">Start Anyway</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
