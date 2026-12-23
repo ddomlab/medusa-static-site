@@ -1,10 +1,10 @@
-# Where the vendored files come from
+# Files kept in this repository
 
-These are unmodified copies. All demo changes are made by `scripts/build.mjs`.
+The page templates are downloaded at build time (see `sources.json`). These are
+unmodified copies of files the build cannot download:
 
-| Folder | Repository | Branch | Commit |
+| Folder | From | Commit | Why it is here |
 | --- | --- | --- | --- |
-| `medusa-apps/` | ddomlab/medusa-apps | big-refactor (local copy) | `b56dd14` |
-| `medusa-server/` | ddomlab/medusa-server | live-execution | `c7486b3` |
-| `medusa-runner/` | ddomlab/MEDUSA | big-refactor | `567a51c` |
-| `pyyaml/` | PyPI `PyYAML` 6.0.3 | | |
+| `medusa-apps/` | `schema.default.*` in a local copy of ddomlab/medusa-apps | `b56dd14` | Ignored by that repository's `.gitignore`. A tracked copy there takes over automatically. |
+| `medusa-runner/` | ddomlab/MEDUSA, `big-refactor` | `567a51c` | Not in a public repository |
+| `pyyaml/` | PyPI `PyYAML` 6.0.3 | | Needed by the compiler in the browser |

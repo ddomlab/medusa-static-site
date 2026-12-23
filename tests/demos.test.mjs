@@ -1,10 +1,9 @@
-// Opens each demo in Chromium. Needs Playwright: npm i --no-save playwright && npx playwright install chromium
+// Opens each built demo in Chromium. First time: npx playwright install chromium
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { after, before, beforeEach, afterEach, test } from 'node:test';
+import { chromium } from 'playwright';
 import { server } from '../scripts/serve.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 let browser, base, page, problems;
 
 before(async () => {
@@ -88,6 +87,13 @@ test('an edited program compiles and runs to the end', async () => {
   await app.locator('#ports-line', { hasText: 'Valve:' }).waitFor({ timeout: 15000 });
   await app.locator('#conn-list', { hasText: 'Dye Stock' }).waitFor({ timeout: 15000 });
   await app.locator('#stat-label', { hasText: 'STOPPED' }).waitFor({ timeout: 20000 });
+});
+
+test('hover text describes the demo, not the lab version', async () => {
+  const app = await open('run');
+  assert.match(await app.locator('#sim-btn').getAttribute('title'), /^Demo: plays back/);
+  assert.match(await app.locator('#action-btn').getAttribute('title'), /turned off in this demo/);
+  assert.match(await app.locator('#compile-btn').getAttribute('title'), /numbered list/);
 });
 
 test('the notebook field finds sample entries and uploads nothing', async () => {

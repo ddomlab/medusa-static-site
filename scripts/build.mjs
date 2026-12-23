@@ -1,17 +1,27 @@
 // Builds the static demo pages into dist/. Every change made to a MEDUSA page is
 // listed in PAGES below; the build stops if an expected piece of text is missing.
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import yaml from 'js-yaml';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const readFirst = (...paths) => read(paths.find((path) => existsSync(new URL(path, root))) ?? paths.at(-1));
 const out = (path) => new URL(`dist/${path}`, root);
 const inline = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
+
+if (!existsSync(new URL('sources/', root))) throw new Error('Run "npm run fetch" first to download the MEDUSA pages.');
 
 function swap(html, from, to) {
   if (!html.includes(from)) throw new Error(`Expected text not found: ${from.slice(0, 80)}`);
   return html.replaceAll(from, () => to);
+}
+
+// Replaces a button's hover text, which describes the lab version.
+function setTitle(html, id, title) {
+  const tag = new RegExp(`(<button[^>]*id="${id}"[^>]*?)(?:\\s+title="[^"]*")?([^>"]*>)`);
+  if (!tag.test(html)) throw new Error(`Button not found: ${id}`);
+  return html.replace(tag, (_, start, end) => `${start} title="${title}"${end}`);
 }
 
 // ── libraries, hosted with the demos instead of on public CDNs ────────────
@@ -57,32 +67,42 @@ const PORT_RULE = 'if (targets.length > 1) { const [src';
 const PORT_RULE_SHARED =
   "if (targets.length > 1 && !targets.every(t => ['Gas Reservoir Vessel', 'Vacuum Reservoir Vessel'].includes(t))) { const [src";
 
+// medusa-apps does not track its schema files, so use the copies kept here until it does.
+const YAML_SCHEMA = readFirst(
+  'sources/medusa-apps/src/medusa_yaml_editor/schema.default.yaml',
+  'vendor/medusa-apps/yaml-schema.default.yaml',
+);
+const DEVICE_SCHEMA = readFirst(
+  'sources/medusa-apps/src/medusa_graph_editor/schema.default.json',
+  'vendor/medusa-apps/graph-schema.default.json',
+);
+
 const PAGES = {
   program: {
     title: 'Program editor',
-    source: 'vendor/medusa-apps/medusa_yaml_editor.html',
+    source: 'sources/medusa-apps/src/medusa_yaml_editor/templates/medusa_yaml_editor.html',
     swaps: [
       ['href="{{ config.home_url }}"', 'href="../run/" target="_top"'],
-      ['{{ schema_json | safe }}', inline(yaml.load(read('vendor/medusa-apps/schema.yaml')))],
+      ['{{ schema_json | safe }}', inline(yaml.load(YAML_SCHEMA))],
     ],
     head: hide('button[onclick="openSchemaEditor()"]'),
     start: 'src/start-program.js',
   },
   graph: {
     title: 'Graph explorer',
-    source: 'vendor/medusa-apps/medusa_editor.html',
+    source: 'sources/medusa-apps/src/medusa_graph_editor/templates/medusa_editor.html',
     swaps: [
       ['href="{{ home_url }}"', 'href="../run/" target="_top"'],
       [PORT_RULE, PORT_RULE_SHARED],
     ],
     head:
       hide('button[onclick="openSchemaEditor()"]') +
-      `<script>window.DEMO_DEVICES=${inline(JSON.parse(read('vendor/medusa-apps/device-definitions.json')))}</script>`,
+      `<script>window.DEMO_DEVICES=${inline(JSON.parse(DEVICE_SCHEMA))}</script>`,
     start: 'src/start-graph.js',
   },
   run: {
     title: 'Run dashboard',
-    source: 'vendor/medusa-server/index.html',
+    source: 'sources/medusa-server/static/index.html',
     swaps: [
       ['href="/graph"', 'href="../graph/" target="_top"'],
       ['href="/program"', 'href="../program/" target="_top"'],
@@ -97,6 +117,11 @@ const PAGES = {
     head:
       hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section') +
       `<script>${read('src/compiler.js')}</script>`,
+    titles: {
+      'action-btn': 'Live runs are turned off in this demo.',
+      'compile-btn': 'Turns the program into a numbered list of steps. Does not catch overflow errors.',
+      'sim-btn': 'Demo: plays back the compiled steps on screen. Does not run medusa.sim or check for errors.',
+    },
     start: 'src/start-run.js',
   },
 };
@@ -117,6 +142,7 @@ const POLICY =
 for (const [slug, page] of Object.entries(PAGES)) {
   let html = read(page.source);
   for (const [from, to] of page.swaps) html = swap(html, from, to);
+  for (const [id, title] of Object.entries(page.titles ?? {})) html = setTitle(html, id, title);
   for (const [pattern, name] of CDN) html = html.replace(pattern, (...m) => `../lib/${name(...m)}`);
   const head = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="robots" content="noindex">

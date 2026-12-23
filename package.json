@@ -1,12 +1,13 @@
 {
-  "name": "medusa-demos",
+  "name": "medusa-demos-site",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "fetch": "node scripts/fetch-sources.mjs",
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "test": "node scripts/build.mjs && node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/red-hat-mono": "^5.3.1",
@@ -17,5 +18,8 @@
     "js-yaml": "^4.1.0",
     "pyodide": "^314.0.8",
     "vis-network": "^10.3.1"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
   }
 }
