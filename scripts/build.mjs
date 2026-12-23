@@ -87,6 +87,7 @@ const PAGES = {
       ['href="/graph"', 'href="../graph/" target="_top"'],
       ['href="/program"', 'href="../program/" target="_top"'],
       ['<span>ONLINE</span>', '<span>DEMO</span>'],
+      ['>ELN Experiment ID<', '>ELN ID (sample data)<'],
       // Pages that need the lab: logs, room sensors and cameras.
       ['href="/logs" class="nav-button"', 'hidden'],
       ['href="https://pth.ddomlab.org/pth/dashboard" target="_blank" class="nav-button"', 'hidden'],
@@ -94,7 +95,7 @@ const PAGES = {
       ['href="/camera-live" class="nav-button"', 'hidden'],
     ],
     head:
-      hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section, .eln-label:has(#eln-input)') +
+      hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section') +
       `<script>${read('src/compiler.js')}</script>`,
     start: 'src/start-run.js',
   },

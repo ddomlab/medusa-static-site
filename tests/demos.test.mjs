@@ -90,6 +90,19 @@ test('an edited program compiles and runs to the end', async () => {
   await app.locator('#stat-label', { hasText: 'STOPPED' }).waitFor({ timeout: 20000 });
 });
 
+test('the notebook field finds sample entries and uploads nothing', async () => {
+  const app = await open('run');
+  await app.locator('#eln-input').click();
+  await app.locator('.eln-dropdown-item').nth(3).waitFor();
+  await page.screenshot({ path: 'tests/output/eln.png' });
+  await app.locator('#eln-input').fill('pump');
+  await app.locator('.eln-dropdown-item').nth(1).waitFor({ state: 'detached' });
+  await app.locator('.eln-dropdown-item', { hasText: 'Pump calibration' }).click();
+  assert.equal(await app.locator('#eln-input').inputValue(), '102');
+  await app.locator('#compile-btn:enabled').click();
+  await app.locator('#log-tail', { hasText: 'nothing is uploaded to ELN experiment 102' }).waitFor({ state: 'attached', timeout: 20000 });
+});
+
 test('a broken program shows the real validation error', async () => {
   await page.goto(`${base}/run/`);
   await page.evaluate(() => {

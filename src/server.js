@@ -136,7 +136,7 @@
     run.active = false;
   }
 
-  async function start({ yaml_file, mode, seed, steps }) {
+  async function start({ yaml_file, mode, seed, steps, eln_id }) {
     if (mode === 'live') return fail('This is a demo with no machine attached. Use COMPILE or SIMULATE.');
     const text = files()[`programs/${yaml_file}`];
     if (text === undefined) return fail(`yaml file not found: ${yaml_file}`, 404);
@@ -163,6 +163,7 @@
       log: [],
     });
     log(`${tag}Loading experiment: ${plan.name ?? yaml_file}`);
+    if (eln_id) log(`${tag}Demo only: nothing is uploaded to ELN experiment ${eln_id}.`);
     if (!layout) log(`Graph layout file not found: ${plan.graph_layout}`, 'WARNING');
     play(run.id, tag, mode === 'sim' ? STEP_MS : 0);
     return json({ status: 'started', yaml_file, mode, started_at: run.startedAt });
@@ -211,6 +212,19 @@
     });
   }
 
+  // ── notebook (ELN) lookup ───────────────────────────────────────────────
+  // Made-up entries. The real lookup needs the lab's API key, which stays on its server.
+  const ELN_SAMPLES = [
+    { id: 101, title: 'Sample: Dye dilution series' },
+    { id: 102, title: 'Sample: Pump calibration with water' },
+    { id: 103, title: 'Sample: Valve rinse check' },
+    { id: 104, title: 'Sample: Hotplate warm-up test' },
+  ];
+  function searchEln(query) {
+    const words = (query ?? '').toLowerCase();
+    return json(ELN_SAMPLES.filter(({ id, title }) => `${id} ${title}`.toLowerCase().includes(words)));
+  }
+
   // ── routes ──────────────────────────────────────────────────────────────
   const EDGE_TYPES = {
     volumetric: { description: 'Liquid/fluid connection', requires_port: true, has_tube_params: true, color: '#4682B4' },
@@ -246,7 +260,7 @@
     [/^\/control\/compiled$/, compiled],
     [/^\/control\/connections$/, connections],
     [/^\/control\/graph-check$/, () => json({ status: 'no_graph', changed: false }, 404)], // guards live runs only
-    [/^\/eln\/experiments$/, () => json([])],
+    [/^\/eln\/experiments$/, (_, { url }) => searchEln(url.searchParams.get('q'))],
   ];
 
   window.fetch = async (input, init = {}) => {

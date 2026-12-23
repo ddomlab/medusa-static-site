@@ -21,7 +21,8 @@ npm test          # needs Playwright, see tests/demos.test.mjs
 - Start (a live run) is refused with a message.
 - Validation errors appear on the dashboard. In the lab they are only in the output log.
 - Validate accepts the gas and vacuum reservoirs sharing a pump port.
-- Schema editing, the notebook (ELN) field, logs, sensors and cameras are hidden.
+- The notebook (ELN) field searches made-up entries, and nothing is uploaded.
+- Schema editing, logs, sensors and cameras are hidden.
 - The sample layout is `10Valve_6BlueValve-gas.json` with vessels renamed. The sample
   program is a made-up dye dilution.
 
