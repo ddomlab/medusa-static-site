@@ -280,6 +280,7 @@
     [/^\/files\/save$/, (_, { body }) => saveFile(body)],
     [/^\/files\/delete$/, (_, { body }) => deleteFile(body)],
     [/^\/api\/files\/programs$/, (_, { url }) => listFiles('programs', url.searchParams.get('pattern'))],
+    [/^\/health$/, () => json({ status: 'healthy', test_mode: false })],
     [/^\/control\/start$/, (_, { body }) => (starting = start(body))],
     [/^\/control\/stop$/, stop],
     [/^\/control\/continue$/, proceed],

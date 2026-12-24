@@ -139,7 +139,7 @@ test('controls that need the lab are hidden, and the notice is shown', async () 
   }
   const app = await open('run');
   await app.locator('#sim-btn:enabled').waitFor();
-  for (const id of ['#action-btn', '#eln-input', '.header-status']) assert.ok(await app.locator(id).isHidden(), id);
+  for (const id of ['#action-btn', '#eln-input', '#import-btn', '.header-status']) assert.ok(await app.locator(id).isHidden(), id);
   assert.ok(await app.locator('#seed-input').isVisible());
   assert.match(await app.locator('#sim-btn').getAttribute('title'), /^Plays back/);
   await app.locator('#sim-btn').click();
