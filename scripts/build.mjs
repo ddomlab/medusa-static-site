@@ -144,11 +144,11 @@ const PAGES = {
       ['href="/camera" class="nav-button"', 'hidden'],
       ['href="/camera-live" class="nav-button"', 'hidden'],
     ],
-    expects: ['class="header-status"', 'class="eln-label"', 'id="eln-input"', 'id="action-btn"', "'action-btn btn-stop'"],
+    expects: ['class="header-status"', 'class="eln-label"', 'id="eln-input"', 'id="import-btn"', 'id="action-btn"', "'action-btn btn-stop'"],
     head:
       hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section') +
-      // The connection light and the notebook (ELN) field.
-      hide('.header-status, .eln-label:has(#eln-input)') +
+      // The connection light, the notebook (ELN) field and the notebook import.
+      hide('.header-status, .eln-label:has(#eln-input), #import-btn') +
       // Start becomes Stop during a simulation, so it is hidden only while it is not Stop.
       hide('#action-btn:not(.btn-stop)') +
       `<script>${read('src/compiler.js')}</script>`,
