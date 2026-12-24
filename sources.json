@@ -1,4 +1,4 @@
 {
-  "medusa-apps": { "url": "https://github.com/ddomlab/medusa-apps", "ref": "big-refactor" },
-  "medusa-server": { "url": "https://github.com/ddomlab/medusa-server", "ref": "live-execution" }
+  "medusa-apps": { "url": "https://github.com/ddomlab/medusa-apps", "ref": "main" },
+  "medusa-server": { "url": "https://github.com/ddomlab/medusa-server", "ref": "main" }
 }
