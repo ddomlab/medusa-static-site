@@ -188,7 +188,13 @@ test('the home page is the dashboard, and the top bar imports files by extension
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
     return download.suggestedFilename();
   };
-  assert.equal(await exported(), 'mine.yaml');
+  const names = [];
+  const note = (download) => names.push(download.suggestedFilename());
+  page.on('download', note);
+  await page.locator('#export').click();
+  for (let i = 0; i < 50 && names.length < 2; i++) await page.waitForTimeout(100);
+  page.off('download', note);
+  assert.deepEqual(names.sort(), ['lab.json', 'mine.yaml']);
   const editor = await open('program');
   await editor.waitForFunction(() => state.graphNodes.length === 21 && window.onExport);
   assert.equal(await exported(), 'Dye_dilution_series.yaml');

@@ -133,7 +133,7 @@ const PAGES = {
   },
   run: {
     title: 'Run dashboard',
-    export: ['Export YAML', 'Download the selected program'],
+    export: ['Export YAML + JSON', 'Download the selected program and the layout it uses'],
     source: 'sources/medusa-server/static/index.html',
     swaps: [
       ['href="/graph"', 'href="../graph/" target="_top"'],

@@ -13,8 +13,8 @@ writing programs without access to the lab network. Nothing on it reaches the ma
 
 **Import YAML / JSON** in the top bar loads programs and layouts from any page, several at a
 time, and tells them apart by file extension. Use it to resume earlier work.
-**Export** beside it downloads the open program or layout, or the program selected on the
-dashboard.
+**Export** beside it downloads the open program or layout. On the dashboard it downloads
+the selected program and the layout it uses.
 
 Ctrl+S keeps a copy in the browser (`localStorage`) without downloading it, and the editor
 reopens the last one. Loading or saving a file keeps a copy too, which is how the three

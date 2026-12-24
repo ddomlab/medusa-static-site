@@ -1,11 +1,26 @@
-// The top bar's export button downloads the selected program.
+// The top bar's export button downloads the selected program and the layout it names.
 window.onExport = () => {
+  const download = (name, text, type) => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();
+    URL.revokeObjectURL(url);
+  };
   const name = document.getElementById('program-select').value;
-  const text = name && window.browserCopy(`programs/${name}`);
-  if (!text) return 'Select a program to export first.';
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  URL.revokeObjectURL(url);
+  const program = name && window.browserCopy(`programs/${name}`);
+  if (!program) return 'Select a program to export first.';
+  download(name, program, 'text/yaml');
+
+  let layoutName;
+  try {
+    // The top bar's page has the YAML library; the dashboard does not. Older programs give a path.
+    layoutName = window.parent.jsyaml.load(program).metadata.graph_layout.split('/').pop();
+  } catch {
+    /* handled below */
+  }
+  if (!layoutName) return `Exported ${name} only: it does not name a layout.`;
+  const layout = window.browserCopy(`graphs/${layoutName}`);
+  if (!layout) return `Exported ${name} only: its layout, ${layoutName}, is not in this browser.`;
+  download(layoutName, layout, 'application/json');
 };
 
 // Preselect the last program kept in this browser, so Compile and Simulate are ready to press.
