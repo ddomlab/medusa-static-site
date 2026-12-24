@@ -1,4 +1,4 @@
-"""Derive the neutral sample layout from a real MEDUSA layout. Usage: make-samples.py <layout.json>"""
+"""Derive the neutral test layout from a real MEDUSA layout. Usage: make-samples.py <layout.json>"""
 import json
 import sys
 from pathlib import Path

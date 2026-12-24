@@ -3,11 +3,10 @@
 (() => {
   const STORE = 'medusa-demo-files';
   const STEP_MS = 2000; // one compiled step per log poll, so none is skipped on screen
-  const samples = window.DEMO_SAMPLES; // { 'graphs/x.json': text, 'programs/y.yaml': text }
   const realFetch = window.fetch.bind(window);
 
   // ── files (shared by the three pages through localStorage) ──────────────
-  let memory = {};
+  let memory = {}; // { 'graphs/x.json': text, 'programs/y.yaml': text }
   const changes = () => {
     try {
       return JSON.parse(localStorage.getItem(STORE)) ?? {};
@@ -19,13 +18,56 @@
     memory = next;
     try {
       localStorage.setItem(STORE, JSON.stringify(next));
+      return true;
     } catch {
-      /* storage blocked or full: edits last until the page closes */
+      return false; // storage blocked or full: edits last until the page closes
     }
   };
-  // A null entry marks a deleted sample.
+  // A null entry marks a deleted file.
   const files = () =>
-    Object.fromEntries(Object.entries({ ...samples, ...changes() }).filter(([, text]) => text !== null));
+    Object.fromEntries(Object.entries(changes()).filter(([, text]) => text !== null));
+
+  // The program and layout last saved or loaded here, so each page opens on the same work.
+  const LAST = 'medusa-demo-last';
+  const lastFiles = () => {
+    try {
+      return JSON.parse(localStorage.getItem(LAST)) ?? {};
+    } catch {
+      return {};
+    }
+  };
+  window.lastFile = (directory) => {
+    const name = lastFiles()[directory];
+    return `${directory}/${name}` in files() ? name : null;
+  };
+  function setLastFile(filepath) {
+    const [directory, ...name] = filepath.split('/');
+    try {
+      localStorage.setItem(LAST, JSON.stringify({ ...lastFiles(), [directory]: name.join('/') }));
+    } catch {
+      /* storage blocked: the pages open empty */
+    }
+  }
+
+  // For the editors: keep a copy that survives closing the tab. Resolves to whether it did.
+  window.keepInBrowser = async (filepath, content) => {
+    const response = await window.fetch('/files/save', { method: 'POST', body: JSON.stringify({ filepath, content }) });
+    return (await response.json()).kept === true;
+  };
+  // For the import button in the top bar. The text is stored as it is in the file.
+  window.browserCopy = (filepath) => files()[filepath];
+  window.importCopy = (filepath, text) => {
+    const kept = store({ ...changes(), [filepath]: text });
+    if (kept) setLastFile(filepath);
+    return kept;
+  };
+  window.showKept = (kept, button) =>
+    window.showToast(
+      kept
+        ? `Saved in browser. Make sure to export with ${button} at the end of your session.`
+        : `Could not save in browser. Export with ${button} now to keep your work.`,
+      kept ? 'warning' : 'error',
+    );
 
   const json = (body, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -58,8 +100,9 @@
     const text = isYaml(filepath)
       ? window.jsyaml.dump(content, { lineWidth: -1, noRefs: true })
       : JSON.stringify(content, null, 2);
-    store({ ...changes(), [filepath]: text });
-    return json({ success: true, file: filepath, overwritten });
+    const kept = store({ ...changes(), [filepath]: text });
+    setLastFile(filepath);
+    return json({ success: true, file: filepath, overwritten, kept });
   }
 
   function deleteFile({ filepath }) {
@@ -136,8 +179,8 @@
     run.active = false;
   }
 
-  async function start({ yaml_file, mode, seed, steps, eln_id }) {
-    if (mode === 'live') return fail('This is a demo with no machine attached. Use COMPILE or SIMULATE.');
+  async function start({ yaml_file, mode, seed, steps }) {
+    if (mode === 'live') return fail('This site is not connected to MEDUSA. Use COMPILE or SIMULATE.');
     const text = files()[`programs/${yaml_file}`];
     if (text === undefined) return fail(`yaml file not found: ${yaml_file}`, 404);
 
@@ -163,7 +206,6 @@
       log: [],
     });
     log(`${tag}Loading experiment: ${plan.name ?? yaml_file}`);
-    if (eln_id) log(`${tag}Demo only: nothing is uploaded to ELN experiment ${eln_id}.`);
     if (!layout) log(`Graph layout file not found: ${plan.graph_layout}`, 'WARNING');
     play(run.id, tag, mode === 'sim' ? STEP_MS : 0);
     return json({ status: 'started', yaml_file, mode, started_at: run.startedAt });
@@ -212,19 +254,6 @@
     });
   }
 
-  // ── notebook (ELN) lookup ───────────────────────────────────────────────
-  // Made-up entries. The real lookup needs the lab's API key, which stays on its server.
-  const ELN_SAMPLES = [
-    { id: 101, title: 'Sample: Dye dilution series' },
-    { id: 102, title: 'Sample: Pump calibration with water' },
-    { id: 103, title: 'Sample: Valve rinse check' },
-    { id: 104, title: 'Sample: Hotplate warm-up test' },
-  ];
-  function searchEln(query) {
-    const words = (query ?? '').toLowerCase();
-    return json(ELN_SAMPLES.filter(({ id, title }) => `${id} ${title}`.toLowerCase().includes(words)));
-  }
-
   // ── routes ──────────────────────────────────────────────────────────────
   const EDGE_TYPES = {
     volumetric: { description: 'Liquid/fluid connection', requires_port: true, has_tube_params: true, color: '#4682B4' },
@@ -260,7 +289,6 @@
     [/^\/control\/compiled$/, compiled],
     [/^\/control\/connections$/, connections],
     [/^\/control\/graph-check$/, () => json({ status: 'no_graph', changed: false }, 404)], // guards live runs only
-    [/^\/eln\/experiments$/, (_, { url }) => searchEln(url.searchParams.get('q'))],
   ];
 
   window.fetch = async (input, init = {}) => {

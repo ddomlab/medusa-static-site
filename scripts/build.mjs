@@ -1,5 +1,7 @@
-// Builds the static demo pages into dist/. Every change made to a MEDUSA page is
-// listed in PAGES below; the build stops if an expected piece of text is missing.
+// Builds the static pages into dist/. Every change made to a MEDUSA page is listed
+// in PAGES below or made by its start script. The build stops if an expected piece of
+// text is missing: "swaps" replaces text, "expects" lists text that "head" and the
+// start script rely on.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import yaml from 'js-yaml';
@@ -37,7 +39,6 @@ copy('js-yaml/dist/js-yaml.min.js', 'js-yaml.min.js');
 for (const w of [400, 700]) {
   copy(`@fontsource/roboto-mono/files/roboto-mono-latin-${w}-normal.woff2`, `roboto-mono-${w}.woff2`);
 }
-copy('@fontsource-variable/red-hat-mono/files/red-hat-mono-latin-wght-normal.woff2', 'red-hat-mono.woff2');
 writeFileSync(
   out('lib/fonts.css'),
   [400, 700]
@@ -56,10 +57,6 @@ zip['yaml/LICENSE'] = strToU8(read('vendor/pyyaml/LICENSE'));
 writeFileSync(out('lib/medusa.zip'), zipSync(zip));
 
 // ── pages ─────────────────────────────────────────────────────────────────
-const samples = {
-  'graphs/demo_layout.json': read('samples/demo_layout.json'),
-  'programs/dye_dilution.yaml': read('samples/dye_dilution.yaml'),
-};
 const hide = (selectors) => `<style>${selectors}{display:none!important}</style>`;
 
 // The gas and vacuum reservoirs share a pump port by design on this machine.
@@ -77,50 +74,87 @@ const DEVICE_SCHEMA = readFirst(
   'vendor/medusa-apps/graph-schema.default.json',
 );
 
+// Buttons in both editors that only work on the lab server.
+const EDITOR_BUTTONS = ['id="device-btn"', 'onclick="openSchemaEditor()"'];
+const LAB_BUTTONS = '#device-btn, button[onclick="openSchemaEditor()"]';
+
 const PAGES = {
   program: {
     title: 'Program editor',
+    export: ['Export YAML', 'Download the open program'],
     source: 'sources/medusa-apps/src/medusa_yaml_editor/templates/medusa_yaml_editor.html',
     swaps: [
       ['href="{{ config.home_url }}"', 'href="../run/" target="_top"'],
       ['{{ schema_json | safe }}', inline(yaml.load(YAML_SCHEMA))],
     ],
-    head: hide('button[onclick="openSchemaEditor()"]'),
+    expects: [
+      ...EDITOR_BUTTONS,
+      'function openFileBrowser()',
+      'function saveToCurrentFile()',
+      'function openFile(',
+      'function loadFromYamlObject(parsed, filename, fromEditor = false)',
+      'function saveYaml()',
+      'function newExperiment()',
+      'function buildYamlObject()',
+      'function onEditorChange(',
+      'function loadGraphFiles()',
+      'function loadGraphNodes(filename)',
+      'function _graphLayoutFilename()',
+      'function showToast(',
+      'id="meta-graph-layout-hint"',
+      'id="editor-status"',
+      "(state.metadata.name || 'experiment').replace(/[^a-z0-9_\\-\\.]/gi, '_') + '.yaml'",
+    ],
+    head: hide(LAB_BUTTONS),
     start: 'src/start-program.js',
   },
   graph: {
     title: 'Graph explorer',
+    export: ['Export JSON', 'Download the open layout'],
     source: 'sources/medusa-apps/src/medusa_graph_editor/templates/medusa_editor.html',
     swaps: [
       ['href="{{ home_url }}"', 'href="../run/" target="_top"'],
       [PORT_RULE, PORT_RULE_SHARED],
+      ["a.download = 'graph.json'", 'a.download = window.layoutName()'],
+    ],
+    expects: [
+      ...EDITOR_BUTTONS,
+      'function openFileBrowser()',
+      'function saveToCurrentFile()',
+      'function openFile(',
+      'function handleFileLoad(',
+      'function exportGraph()',
+      'function showToast(',
     ],
     head:
-      hide('button[onclick="openSchemaEditor()"]') +
+      hide(LAB_BUTTONS) +
       `<script>window.DEMO_DEVICES=${inline(JSON.parse(DEVICE_SCHEMA))}</script>`,
     start: 'src/start-graph.js',
   },
   run: {
     title: 'Run dashboard',
+    export: ['Export YAML', 'Download the selected program'],
     source: 'sources/medusa-server/static/index.html',
     swaps: [
       ['href="/graph"', 'href="../graph/" target="_top"'],
       ['href="/program"', 'href="../program/" target="_top"'],
-      ['<span>ONLINE</span>', '<span>DEMO</span>'],
-      ['>ELN Experiment ID<', '>ELN ID (sample data)<'],
       // Pages that need the lab: logs, room sensors and cameras.
       ['href="/logs" class="nav-button"', 'hidden'],
       ['href="https://pth.ddomlab.org/pth/dashboard" target="_blank" class="nav-button"', 'hidden'],
       ['href="/camera" class="nav-button"', 'hidden'],
       ['href="/camera-live" class="nav-button"', 'hidden'],
     ],
+    expects: ['class="header-status"', 'class="eln-label"', 'id="eln-input"', 'id="action-btn"', "'action-btn btn-stop'"],
     head:
       hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section') +
+      // The connection light and the notebook (ELN) field.
+      hide('.header-status, .eln-label:has(#eln-input)') +
+      // Start becomes Stop during a simulation, so it is hidden only while it is not Stop.
+      hide('#action-btn:not(.btn-stop)') +
       `<script>${read('src/compiler.js')}</script>`,
     titles: {
-      'action-btn': 'Live runs are turned off in this demo.',
       'compile-btn': 'Turns the program into a numbered list of steps. Does not catch overflow errors.',
-      'sim-btn': 'Demo: plays back the compiled steps on screen. Does not run medusa.sim or check for errors.',
+      'sim-btn': 'Plays back the compiled steps on screen. Does not run medusa.sim or check for errors.',
     },
     start: 'src/start-run.js',
   },
@@ -141,12 +175,14 @@ const POLICY =
 
 for (const [slug, page] of Object.entries(PAGES)) {
   let html = read(page.source);
+  for (const text of page.expects) {
+    if (!html.includes(text)) throw new Error(`${slug}: Expected text not found: ${text}`);
+  }
   for (const [from, to] of page.swaps) html = swap(html, from, to);
   for (const [id, title] of Object.entries(page.titles ?? {})) html = setTitle(html, id, title);
   for (const [pattern, name] of CDN) html = html.replace(pattern, (...m) => `../lib/${name(...m)}`);
   const head = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="robots" content="noindex">
-<script>window.DEMO_SAMPLES=${inline(samples)}</script>
 ${page.head}
 <script>${read('src/server.js')}</script>`;
   html = swap(html, '<meta charset="UTF-8">', `<meta charset="UTF-8">\n${head}`);
@@ -157,13 +193,10 @@ ${page.head}
   mkdirSync(out(slug), { recursive: true });
   writeFileSync(out(`${slug}/app.html`), html);
 
-  const tabs = Object.entries(PAGES)
-    .map(([s, p]) => `<a href="../${s}/"${s === slug ? ' aria-current="page"' : ''}>${p.title}</a>`)
-    .join('');
-  let shell = read('src/shell.html');
-  shell = swap(shell, '%TITLE%', page.title);
-  shell = swap(shell, '%TABS%', tabs);
+  let shell = swap(read('src/shell.html'), '%TITLE%', page.title);
+  shell = swap(shell, '%EXPORT%', page.export[0]);
+  shell = swap(shell, '%EXPORT_TITLE%', page.export[1]);
   writeFileSync(out(`${slug}/index.html`), shell);
 }
-writeFileSync(out('index.html'), '<!doctype html><meta charset="utf-8"><title>MEDUSA demos</title><meta http-equiv="refresh" content="0;url=program/">');
+writeFileSync(out('index.html'), '<!doctype html><meta charset="utf-8"><title>MEDUSA (offline)</title><meta http-equiv="refresh" content="0;url=run/">');
 console.log('Built dist/');

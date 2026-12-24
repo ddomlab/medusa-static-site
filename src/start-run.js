@@ -1,10 +1,22 @@
-// Preselect the sample program so Compile and Simulate are ready to press.
+// The top bar's export button downloads the selected program.
+window.onExport = () => {
+  const name = document.getElementById('program-select').value;
+  const text = name && window.browserCopy(`programs/${name}`);
+  if (!text) return 'Select a program to export first.';
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  URL.revokeObjectURL(url);
+};
+
+// Preselect the last program kept in this browser, so Compile and Simulate are ready to press.
 window.addEventListener('load', () => {
+  const last = window.lastFile('programs');
+  if (!last) return;
   const select = document.getElementById('program-select');
   const timer = setInterval(() => {
     if (select.options.length < 2) return;
     clearInterval(timer);
-    select.value = 'dye_dilution.yaml';
+    select.value = last;
     select.dispatchEvent(new Event('change'));
   }, 100);
   setTimeout(() => clearInterval(timer), 5000);
@@ -20,7 +32,7 @@ window.addEventListener('load', () => {
         <div class="modal-body">
           <div id="sim-modal-text">
             <div class="modal-message">On the interface hosted on the MEDUSA device, the simulation button triggers a real simulation that checks for vessel-overflow and connection errors, so that 'impossible' steps can be caught in the log before a real run.</div>
-            <div class="modal-message">This demo interface only plays back the compiled steps on screen, about 2 seconds per step. It does not run the hardware or MEDUSA's simulator (medusa.sim).</div>
+            <div class="modal-message">This offline site only plays back the compiled steps on screen, about 2 seconds per step. It does not run the hardware or MEDUSA's simulator (medusa.sim).</div>
             <div class="modal-message">The timing is made up to reflect typical simulation behavior. Volumes, speeds and vessel capacities are not checked, so a program that finishes here may still fail on the machine.</div>
           </div>
           <div class="modal-actions">

@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>%TITLE% · MEDUSA demo</title>
+<title>%TITLE% · MEDUSA (offline)</title>
+<link rel="stylesheet" href="../lib/fonts.css">
 <style>
-  @font-face { font-family: 'Red Hat Mono'; font-weight: 300 700; font-display: swap; src: url(../lib/red-hat-mono.woff2) format('woff2'); }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { display: flex; flex-direction: column; font: 500 0.875rem/1.4 'Red Hat Mono', ui-monospace, monospace; background: #e6dcc3; color: #1f2a24; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.25rem; padding: 0.5rem 1rem; background: #264d3b; color: #e6dcc3; border-bottom: 6px solid #d97732; }
-  nav { display: flex; flex-wrap: wrap; gap: 0.25rem; }
-  nav a { padding: 0.35rem 0.7rem; color: #e6dcc3; text-decoration: none; }
-  nav a:hover { text-decoration: underline; }
-  nav a[aria-current] { background: #d97732; color: #1f2a24; font-weight: 700; }
+  body { display: flex; flex-direction: column; font: 400 0.75rem/1.4 'Roboto Mono', monospace; background: #fdfdfd; color: #111; }
   p { margin: 0; }
-  header p { flex: 1 1 16rem; }
-  button { font: inherit; font-weight: 700; padding: 0.35rem 0.8rem; border: 0; background: #d97732; color: #1f2a24; cursor: pointer; }
-  header button { background: none; color: #f0a86a; border: 1px solid #f0a86a; }
-  :focus-visible { outline: 3px solid #e8bb56; outline-offset: 2px; }
+  #notice { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; padding: 0.4rem 1rem; background: #fff; border-bottom: 3px solid #000; }
+  #notice strong { padding: 0.15rem 0.5rem; background: #ffc107; border: 2px solid #000; }
+  #notice p { flex: 1 1 20rem; }
+  #notice #import-status { flex-basis: 100%; font-weight: 700; white-space: pre-line; }
+  #import-status:empty { display: none; }
+  #import-status.error { color: #dc3545; }
+  button { font: inherit; font-weight: 700; padding: 0.35em 0.7em; background: #fff; color: #111; border: 2px solid #000; box-shadow: 2px 2px 0 #888; cursor: pointer; }
+  button:hover { background: #f0f0f0; box-shadow: 3px 3px 0 #666; }
+  :focus-visible { outline: 3px solid #17a2b8; outline-offset: 2px; }
   iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
   #narrow { display: none; padding: 2rem 1.25rem; }
   #narrow button { margin-top: 1rem; }
@@ -29,20 +29,74 @@
 </style>
 </head>
 <body>
-<header>
-  <nav aria-label="MEDUSA demos">%TABS%</nav>
-  <p>Demo with simulated data. Nothing here connects to the lab.</p>
-  <button id="reset" type="button">Reset demo</button>
-</header>
+<aside id="notice" aria-label="About this site">
+  <strong>⚠ NOT CONNECTED TO MEDUSA</strong>
+  <p>This is a static site. Everything, including simulation, runs in your browser. Ctrl+S only keeps a recovery copy in this browser: download your files to keep them or send them to the real MEDUSA server.</p>
+  <button id="import" type="button" title="Open programs (.yaml) and layouts (.json) from your computer. You can pick several at once.">📂 Import YAML / JSON</button>
+  <button id="export" type="button" title="%EXPORT_TITLE%">💾 %EXPORT%</button>
+  <input id="import-files" type="file" accept=".yaml,.yml,.json" multiple hidden>
+  <button id="reset" type="button" title="Delete the programs and layouts kept in this browser">Clear browser copies</button>
+  <p id="import-status" role="status"></p>
+</aside>
 <div id="narrow">
   <p>This tool was designed for a lab workstation and needs a wide screen.</p>
   <button id="anyway" type="button">Open it anyway</button>
 </div>
 <iframe title="%TITLE%" src="app.html"></iframe>
+<script src="../lib/js-yaml.min.js"></script>
 <script>
+  // Import files into the browser's copies, sorted by extension, then refresh the open page.
+  const picker = document.getElementById('import-files');
+  document.getElementById('import').onclick = () => picker.click();
+  picker.onchange = async () => {
+    const chosen = [...picker.files];
+    picker.value = '';
+    const page = document.querySelector('iframe').contentWindow;
+    const imported = [], problems = [], folders = new Set();
+    for (const file of chosen) {
+      try {
+        const extension = file.name.split('.').pop().toLowerCase();
+        const base = file.name.slice(0, -extension.length - 1);
+        const text = await file.text();
+        let path;
+        if (extension === 'json') {
+          if (!Array.isArray(JSON.parse(text)?.nodes)) throw new Error('not a MEDUSA layout (it has no "nodes" list)');
+          path = `graphs/${base}.json`;
+        } else if (extension === 'yaml' || extension === 'yml') {
+          if (!jsyaml.load(text)?.experiment) throw new Error('not a MEDUSA program (it has no "experiment" section)');
+          path = `programs/${base}.yaml`;
+        } else {
+          throw new Error('only .yaml, .yml and .json files can be imported');
+        }
+        const existing = page.browserCopy(path);
+        if (existing !== undefined && existing.trim() !== text.trim() &&
+            !confirm(`This browser already has a different copy of ${path.split('/').pop()}. Replace it with the imported file?`)) continue;
+        if (!page.importCopy(path, text)) throw new Error('this browser could not store it');
+        folders.add(path.split('/')[0]);
+        imported.push(file.name);
+      } catch (e) {
+        problems.push(`Could not import ${file.name}: ${e.message}`);
+      }
+    }
+    const status = document.getElementById('import-status');
+    status.className = problems.length ? 'error' : '';
+    status.textContent = [...(imported.length ? [`Imported ${imported.join(', ')}`] : []), ...problems].join('\n');
+    if (folders.size) (page.onImport ?? (() => page.location.reload()))(folders);
+  };
+  // Each page's start script says what it exports, and returns a message if it cannot.
+  document.getElementById('export').onclick = async () => {
+    const problem = await document.querySelector('iframe').contentWindow.onExport?.();
+    const status = document.getElementById('import-status');
+    status.className = problem ? 'error' : '';
+    status.textContent = problem ?? '';
+  };
   document.getElementById('anyway').onclick = () => document.body.classList.add('anyway');
   document.getElementById('reset').onclick = () => {
-    try { localStorage.removeItem('medusa-demo-files'); } catch {}
+    if (!confirm('Delete the programs and layouts kept in this browser? Files saved to your computer are not affected.')) return;
+    try {
+      localStorage.removeItem('medusa-demo-files');
+      localStorage.removeItem('medusa-demo-last');
+    } catch {}
     location.reload();
   };
 </script>
