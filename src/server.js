@@ -56,6 +56,7 @@
   };
   // For the import button in the top bar. The text is stored as it is in the file.
   window.browserCopy = (filepath) => files()[filepath];
+  window.browserFiles = files;
   window.importCopy = (filepath, text) => {
     const kept = store({ ...changes(), [filepath]: text });
     if (kept) setLastFile(filepath);
@@ -254,6 +255,12 @@
     });
   }
 
+  // ── ELN (src/eln.js) ────────────────────────────────────────────────────
+  const eln = (answer) => answer.then(json, (e) => {
+    if (!e.status) console.error(e);
+    return e.status ? fail(e.message, e.status) : fail('The import could not be run. Check your connection and try again.', 503);
+  });
+
   // ── routes ──────────────────────────────────────────────────────────────
   const EDGE_TYPES = {
     volumetric: { description: 'Liquid/fluid connection', requires_port: true, has_tube_params: true, color: '#4682B4' },
@@ -281,6 +288,9 @@
     [/^\/files\/delete$/, (_, { body }) => deleteFile(body)],
     [/^\/api\/files\/programs$/, (_, { url }) => listFiles('programs', url.searchParams.get('pattern'))],
     [/^\/health$/, () => json({ status: 'healthy', test_mode: false })],
+    [/^\/eln\/experiments$/, (_, { url }) => eln(window.elnSearch(url.searchParams.get('q')))],
+    [/^\/eln\/experiments\/(\d+)\/import$/, ([, id], { url }) => eln(window.elnImport(Number(id), url.searchParams.get('want')))],
+    [/^\/eln\/experiments\/(\d+)\/uploads$/, ([, id], { body }) => eln(window.elnUpload(Number(id), body.files))],
     [/^\/control\/start$/, (_, { body }) => (starting = start(body))],
     [/^\/control\/stop$/, stop],
     [/^\/control\/continue$/, proceed],

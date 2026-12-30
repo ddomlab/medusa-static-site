@@ -11,7 +11,7 @@ writing programs without access to the lab network. Nothing on it reaches the ma
 3. **Save YAML** downloads the file. Send it to a supervisor.
 4. To check it, click the MEDUSA logo for the dashboard (the home page), then **Compile**.
 
-**Import YAML / JSON** in the top bar loads programs and layouts from any page, several at a
+**Import files** in the top bar loads programs and layouts from any page, several at a
 time, and tells them apart by file extension. Use it to resume earlier work.
 **Export** beside it downloads the open program or layout. On the dashboard it downloads
 the selected program and the layout it uses.
@@ -20,6 +20,30 @@ Ctrl+S keeps a copy in the browser (`localStorage`) without downloading it, and 
 reopens the last one. Loading or saving a file keeps a copy too, which is how the three
 pages share it. These copies are for recovery, not storage: clearing site data or using
 another browser loses them. **Clear browser copies** deletes them.
+
+## Using the ELN
+
+**ELN** in the editors, and **Import from ELN** on the dashboard, open the program and
+graph attached to an elabFTW experiment. The editors can also upload the open work to one.
+The first use asks for the user's own API key and says how to get it. **ELN key** in the top
+bar changes or deletes it.
+
+The key is kept in `localStorage` and sent only to the address in `ELN` in
+`scripts/build.mjs`. It is not a cookie, because a cookie would also go to GitHub Pages with
+every request. Other pages on the same `github.io` address can read `localStorage`.
+
+elabFTW must allow requests from this site. In its docker-compose file, set these and
+restart it (`POST` is for uploads):
+
+```yaml
+- ALLOW_ORIGIN=https://ddomlab.github.io
+- ALLOW_METHODS=GET, POST
+- ALLOW_HEADERS=Content-Type, Authorization
+```
+
+Without that, export the experiment from the ELN as a `.eln` file and open it with **Import
+files**. That needs no key. Both ways run medusa-server's `eln_import.py`, so they choose
+and name files as the lab server does.
 
 ## Building
 
@@ -39,8 +63,9 @@ npm test          # first time: npx playwright install chromium
 
 - Simulate replays the compiled steps at two seconds each. It does not run `medusa.sim`.
   A notice says so each time Simulate is pressed.
-- The Start button, notebook (ELN) field, connection light and "Open from / Send to" button
+- The Start button, the ELN field that reports runs, connection light and "Open from / Send to" button
   are hidden. Stop appears while a simulation plays.
+- ELN requests use the visitor's own key, not the lab server's.
 - Ctrl+S keeps a copy in the browser, and leaving an editor with unsaved changes shows a warning.
 - Export names a layout after the file that was loaded, not `graph.json`.
 - Validation errors appear on the dashboard. In the lab they are only in the output log.

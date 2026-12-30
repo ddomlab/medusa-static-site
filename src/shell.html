@@ -22,6 +22,18 @@
   iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
   #narrow { display: none; padding: 2rem 1.25rem; }
   #narrow button { margin-top: 1rem; }
+  dialog { max-width: 34rem; padding: 0; border: 3px solid #000; box-shadow: 6px 6px 0 rgba(0,0,0,0.4); font-size: 0.875rem; color: #111; }
+  dialog::backdrop { background: rgba(0,0,0,0.5); }
+  dialog h2 { margin: 0; padding: 1rem 1.25rem; border-bottom: 2px solid #000; font-size: 1rem; }
+  dialog form { padding: 1rem 1.25rem; }
+  dialog ol { margin: 0 0 1rem; padding-left: 1.5rem; }
+  dialog li { margin-bottom: 0.4rem; }
+  dialog label { font-weight: 700; }
+  dialog input { width: 100%; margin: 0.3rem 0 0.75rem; padding: 0.6em; border: 2px solid #000; font: inherit; }
+  dialog .small { font-size: 0.75rem; }
+  dialog .buttons { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+  dialog #eln-forget { margin-right: auto; color: #dc3545; }
+  dialog button[type=submit] { background: #000; color: #fff; }
   @media (max-width: 899px) {
     body:not(.anyway) iframe { display: none; }
     body:not(.anyway) #narrow { display: block; }
@@ -32,12 +44,31 @@
 <aside id="notice" aria-label="About this site">
   <strong>⚠ NOT CONNECTED TO MEDUSA</strong>
   <p>This is a static site. Everything, including simulation, runs in your browser. Ctrl+S only keeps a recovery copy in this browser: download your files to keep them or send them to the real MEDUSA server.</p>
-  <button id="import" type="button" title="Open programs (.yaml) and layouts (.json) from your computer. You can pick several at once.">📂 Import YAML / JSON</button>
+  <button id="import" type="button" title="Open programs (.yaml), layouts (.json) and ELN exports (.eln) from your computer. You can pick several at once.">📂 Import files</button>
   <button id="export" type="button" title="%EXPORT_TITLE%">💾 %EXPORT%</button>
-  <input id="import-files" type="file" accept=".yaml,.yml,.json" multiple hidden>
-  <button id="reset" type="button" title="Delete the programs and layouts kept in this browser">Clear browser copies</button>
+  <input id="import-files" type="file" accept=".yaml,.yml,.json,.eln" multiple hidden>
+  <button id="eln-key" type="button" title="Add, change or delete the API key that lets this site use the ELN">🔑 ELN key</button>
+  <button id="reset" type="button" title="Delete the programs, layouts and ELN key kept in this browser">Clear browser copies</button>
   <p id="import-status" role="status"></p>
 </aside>
+<dialog id="eln-dialog" aria-labelledby="eln-title">
+  <h2 id="eln-title">🔑 Connect to the ELN</h2>
+  <form method="dialog">
+    <ol>
+      <li><a href="%ELN%/ucp.php?tab=3" target="_blank" rel="noopener">Open your API keys on %ELN%</a> and log in. If it opens another page, go to your settings, then <strong>API keys</strong>.</li>
+      <li>Generate a key. Choose <strong>read/write</strong> to upload as well, or <strong>read only</strong> just to open experiments.</li>
+      <li>Copy it straight away, because the ELN shows it only once, and paste it here.</li>
+    </ol>
+    <label for="eln-input">API key</label>
+    <input id="eln-input" type="password" autocomplete="off" spellcheck="false" required>
+    <p class="small">The key is kept in this browser until you delete it, and is sent only to the ELN. Anyone using this browser could use it, so don't add it on a shared computer.</p>
+    <div class="buttons">
+      <button type="button" id="eln-forget">Delete key</button>
+      <button type="button" id="eln-cancel">Cancel</button>
+      <button type="submit">Save key</button>
+    </div>
+  </form>
+</dialog>
 <div id="narrow">
   <p>This tool was designed for a lab workstation and needs a wide screen.</p>
   <button id="anyway" type="button">Open it anyway</button>
@@ -45,6 +76,54 @@
 <iframe title="%TITLE%" src="app.html"></iframe>
 <script src="../lib/js-yaml.min.js"></script>
 <script>
+  // The user's own ELN key. The pages in the frame use it through window.parent.elnKey.
+  window.elnKey = (() => {
+    const NAME = 'medusa-eln-key';
+    const dialog = document.getElementById('eln-dialog');
+    const input = document.getElementById('eln-input');
+    const forget = document.getElementById('eln-forget');
+    let memory = null; // if the browser blocks storage, the key lasts until the page closes
+    const get = () => {
+      try {
+        return localStorage.getItem(NAME) ?? memory;
+      } catch {
+        return memory;
+      }
+    };
+    const set = (key) => {
+      memory = key;
+      try {
+        key ? localStorage.setItem(NAME, key) : localStorage.removeItem(NAME);
+      } catch {}
+    };
+    // Resolves to whether there is a key once the window closes.
+    const ask = () =>
+      new Promise((resolve) => {
+        input.value = '';
+        input.setCustomValidity('');
+        forget.hidden = !get();
+        dialog.returnValue = '';
+        dialog.onclose = () => resolve(Boolean(get()));
+        dialog.showModal();
+        input.focus();
+      });
+    dialog.querySelector('form').onsubmit = (e) => {
+      const key = input.value.trim();
+      if (/^[\x21-\x7e]+$/.test(key)) return set(key);
+      e.preventDefault();
+      input.setCustomValidity('Paste the key exactly as the ELN showed it.');
+      input.reportValidity();
+    };
+    input.oninput = () => input.setCustomValidity('');
+    document.getElementById('eln-cancel').onclick = () => dialog.close();
+    forget.onclick = () => {
+      set(null);
+      dialog.close();
+    };
+    return { get, set, ask };
+  })();
+  document.getElementById('eln-key').onclick = () => window.elnKey.ask();
+
   // Import files into the browser's copies, sorted by extension, then refresh the open page.
   const picker = document.getElementById('import-files');
   document.getElementById('import').onclick = () => picker.click();
@@ -53,10 +132,23 @@
     picker.value = '';
     const page = document.querySelector('iframe').contentWindow;
     const imported = [], problems = [], folders = new Set();
+    const status = document.getElementById('import-status');
     for (const file of chosen) {
       try {
         const extension = file.name.split('.').pop().toLowerCase();
         const base = file.name.slice(0, -extension.length - 1);
+        if (extension === 'eln') {
+          status.className = '';
+          status.textContent = `Reading ${file.name}…`;
+          const found = await page.importElnFile(await file.arrayBuffer());
+          for (const { title, yaml_file, graph_file, missing_nodes } of found.imported) {
+            ['programs', 'graphs'].forEach((folder) => folders.add(folder));
+            imported.push(`${yaml_file} and ${graph_file} from “${title}”`);
+            if (missing_nodes.length) problems.push(`${graph_file} lacks nodes ${yaml_file} uses: ${missing_nodes.join(', ')}`);
+          }
+          if (found.problems.length) throw new Error(found.problems.join(' '));
+          continue;
+        }
         const text = await file.text();
         let path;
         if (extension === 'json') {
@@ -66,7 +158,7 @@
           if (!jsyaml.load(text)?.experiment) throw new Error('not a MEDUSA program (it has no "experiment" section)');
           path = `programs/${base}.yaml`;
         } else {
-          throw new Error('only .yaml, .yml and .json files can be imported');
+          throw new Error('only .yaml, .yml, .json and .eln files can be imported');
         }
         const existing = page.browserCopy(path);
         if (existing !== undefined && existing.trim() !== text.trim() &&
@@ -78,7 +170,6 @@
         problems.push(`Could not import ${file.name}: ${e.message}`);
       }
     }
-    const status = document.getElementById('import-status');
     status.className = problems.length ? 'error' : '';
     status.textContent = [...(imported.length ? [`Imported ${imported.join(', ')}`] : []), ...problems].join('\n');
     if (folders.size) (page.onImport ?? (() => page.location.reload()))(folders);
@@ -92,10 +183,11 @@
   };
   document.getElementById('anyway').onclick = () => document.body.classList.add('anyway');
   document.getElementById('reset').onclick = () => {
-    if (!confirm('Delete the programs and layouts kept in this browser? Files saved to your computer are not affected.')) return;
+    if (!confirm('Delete the programs, layouts and ELN key kept in this browser? Files saved to your computer are not affected.')) return;
     try {
       localStorage.removeItem('medusa-demo-files');
       localStorage.removeItem('medusa-demo-last');
+      window.elnKey.set(null);
     } catch {}
     location.reload();
   };

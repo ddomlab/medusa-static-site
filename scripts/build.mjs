@@ -46,7 +46,12 @@ writeFileSync(
     .join('\n'),
 );
 
-const zip = { 'demo_compile.py': strToU8(read('src/compile.py')), 'medusa_runner/__init__.py': strToU8('') };
+const zip = {
+  'demo_compile.py': strToU8(read('src/compile.py')),
+  'eln.py': strToU8(read('src/eln.py')),
+  'eln_import.py': strToU8(read('sources/medusa-server/eln_import.py')),
+  'medusa_runner/__init__.py': strToU8(''),
+};
 for (const f of readdirSync(new URL('vendor/medusa-runner/', root))) {
   zip[`medusa_runner/${f}`] = strToU8(read(`vendor/medusa-runner/${f}`));
 }
@@ -74,8 +79,8 @@ const DEVICE_SCHEMA = readFirst(
   'vendor/medusa-apps/graph-schema.default.json',
 );
 
-// Buttons in both editors that only work on the lab server.
-const EDITOR_BUTTONS = ['id="device-btn"', 'onclick="openSchemaEditor()"'];
+// Buttons in both editors. The last two only work on the lab server.
+const EDITOR_BUTTONS = ['id="eln-btn"', 'id="device-btn"', 'onclick="openSchemaEditor()"'];
 const LAB_BUTTONS = '#device-btn, button[onclick="openSchemaEditor()"]';
 
 const PAGES = {
@@ -85,6 +90,7 @@ const PAGES = {
     source: 'sources/medusa-apps/src/medusa_yaml_editor/templates/medusa_yaml_editor.html',
     swaps: [
       ['href="{{ config.home_url }}"', 'href="../run/" target="_top"'],
+      ['{{ eln_dialog | safe }}', read('sources/medusa-apps/src/medusa_apps/eln_dialog.html')],
       ['{{ schema_json | safe }}', inline(yaml.load(YAML_SCHEMA))],
     ],
     expects: [
@@ -114,6 +120,7 @@ const PAGES = {
     source: 'sources/medusa-apps/src/medusa_graph_editor/templates/medusa_editor.html',
     swaps: [
       ['href="{{ home_url }}"', 'href="../run/" target="_top"'],
+      ['{{ eln_dialog | safe }}', read('sources/medusa-apps/src/medusa_apps/eln_dialog.html')],
       [PORT_RULE, PORT_RULE_SHARED],
       ["a.download = 'graph.json'", 'a.download = window.layoutName()'],
     ],
@@ -143,16 +150,17 @@ const PAGES = {
       ['href="https://pth.ddomlab.org/pth/dashboard" target="_blank" class="nav-button"', 'hidden'],
       ['href="/camera" class="nav-button"', 'hidden'],
       ['href="/camera-live" class="nav-button"', 'hidden'],
+      ["' (already on this device)'", "' (already in this browser)'"],
     ],
     expects: ['class="header-status"', 'class="eln-label"', 'id="eln-input"', 'id="import-btn"', 'id="action-btn"', "'action-btn btn-stop'"],
     head:
       hide('.nav-button[hidden], a[hidden], .sidebar-section + .sidebar-section') +
-      // The connection light, the notebook (ELN) field and the notebook import.
-      hide('.header-status, .eln-label:has(#eln-input), #import-btn') +
+      // The connection light and the notebook (ELN) field, which reports runs.
+      hide('.header-status, .eln-label:has(#eln-input)') +
       // Start becomes Stop during a simulation, so it is hidden only while it is not Stop.
-      hide('#action-btn:not(.btn-stop)') +
-      `<script>${read('src/compiler.js')}</script>`,
+      hide('#action-btn:not(.btn-stop)'),
     titles: {
+      'import-btn': 'Copies the program and machine graph attached to an ELN experiment into this browser and selects the program.',
       'compile-btn': 'Turns the program into a numbered list of steps. Does not catch overflow errors.',
       'sim-btn': 'Plays back the compiled steps on screen. Does not run medusa.sim or check for errors.',
     },
@@ -170,8 +178,10 @@ const CDN = [
     return `codemirror/${file}`;
   }],
 ];
+// The lab's elabFTW notebook, the only other site the pages may contact.
+const ELN = 'https://eln.ddomlab.org';
 const POLICY =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'";
+  "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' " + ELN;
 
 for (const [slug, page] of Object.entries(PAGES)) {
   let html = read(page.source);
@@ -184,7 +194,8 @@ for (const [slug, page] of Object.entries(PAGES)) {
   const head = `<meta http-equiv="Content-Security-Policy" content="${POLICY}">
 <meta name="robots" content="noindex">
 ${page.head}
-<script>${read('src/server.js')}</script>`;
+<script>window.ELN_SERVER=${inline(ELN)}</script>
+${['server', 'compiler', 'eln'].map((name) => `<script>${read(`src/${name}.js`)}</script>`).join('\n')}`;
   html = swap(html, '<meta charset="UTF-8">', `<meta charset="UTF-8">\n${head}`);
   html = swap(html, '</body>', `<script>${read(page.start)}</script>\n</body>`);
   const left = html.match(/\{\{ \w|\{% |(?:src|href)="https?:[^"]*/);
@@ -194,6 +205,7 @@ ${page.head}
   writeFileSync(out(`${slug}/app.html`), html);
 
   let shell = swap(read('src/shell.html'), '%TITLE%', page.title);
+  shell = swap(shell, '%ELN%', ELN);
   shell = swap(shell, '%EXPORT%', page.export[0]);
   shell = swap(shell, '%EXPORT_TITLE%', page.export[1]);
   writeFileSync(out(`${slug}/index.html`), shell);

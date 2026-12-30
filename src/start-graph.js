@@ -25,6 +25,13 @@
     await keep();
   };
 
+  // Files opened from the browser's copies, as after an ELN import, are already kept.
+  const open = window.openFile;
+  window.openFile = async (path) => {
+    await open(path);
+    if (currentOpenFile === path) saved = text();
+  };
+
   const download = window.exportGraph;
   window.exportGraph = async () => {
     await download();
