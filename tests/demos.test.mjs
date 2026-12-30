@@ -2,10 +2,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, afterEach, test } from 'node:test';
+import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 import { server } from '../scripts/serve.mjs';
 
-let browser, base, page, problems;
+let browser, base, page, problems, eln; // eln: requests the fake notebook got, once a test starts it
 
 before(async () => {
   await new Promise((r) => server.listen(0, r));
@@ -18,12 +19,13 @@ after(async () => {
 });
 beforeEach(async () => {
   problems = [];
+  eln = null;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   context.on('request', (r) => {
-    if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(base)) problems.push(`outside request: ${r.url()}`);
+    if (!/^(data|blob):/.test(r.url()) && !r.url().startsWith(base) && !(eln && r.url().startsWith(ELN))) problems.push(`outside request: ${r.url()}`);
   });
   context.on('response', (r) => {
-    if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) problems.push(`${r.status()}: ${r.url()}`);
+    if (r.status() >= 400 && !r.url().startsWith(ELN) && !r.url().endsWith('/favicon.ico')) problems.push(`${r.status()}: ${r.url()}`);
   });
   page = await context.newPage();
   page.on('pageerror', (e) => problems.push(e.message));
@@ -35,6 +37,7 @@ afterEach(async (t) => {
   assert.deepEqual(problems, []);
 });
 
+const ELN = 'https://eln.ddomlab.org/';
 // The site ships no files, so tests put these in the browser first.
 const fixture = (name) => readFileSync(new URL(`fixtures/${name}`, import.meta.url), 'utf8');
 const LAYOUT = { 'graphs/demo_layout.json': fixture('demo_layout.json') };
@@ -139,7 +142,7 @@ test('controls that need the lab are hidden, and the notice is shown', async () 
   }
   const app = await open('run');
   await app.locator('#sim-btn:enabled').waitFor();
-  for (const id of ['#action-btn', '#eln-input', '#import-btn', '.header-status']) assert.ok(await app.locator(id).isHidden(), id);
+  for (const id of ['#action-btn', '#eln-input', '.header-status']) assert.ok(await app.locator(id).isHidden(), id);
   assert.ok(await app.locator('#seed-input').isVisible());
   assert.match(await app.locator('#sim-btn').getAttribute('title'), /^Plays back/);
   await app.locator('#sim-btn').click();
@@ -219,4 +222,189 @@ test('a broken program shows the real validation error', async () => {
   await page.locator('#reset').click();
   await page.waitForLoadState();
   assert.equal(await page.evaluate(() => localStorage.getItem('medusa-demo-files')), null);
+});
+
+// Stands in for elabFTW: experiments are { id: { title, files: { name: text } } }, oldest file first.
+async function fakeEln(experiments, key = '1-good') {
+  eln = [];
+  await page.route(`${ELN}**`, async (route) => {
+    const url = new URL(route.request().url());
+    eln.push(url.pathname + url.search);
+    const answer = (status, body) =>
+      route.fulfill({ status, headers: { 'Access-Control-Allow-Origin': '*' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    if ((await route.request().headerValue('authorization')) !== key) return answer(401, { code: 401 });
+    if (route.request().method() === 'POST') {
+      const [, id] = url.pathname.match(/experiments\/(\d+)\/uploads$/);
+      const [, name, text] = route.request().postData().match(/filename="([^"]+)"[^]*?\r\n\r\n([^]*?)\r\n--/);
+      experiments[id].files[name] = text;
+      return answer(201, '');
+    }
+    const [id, , upload] = url.pathname.replace('/api/v2/experiments/', '').split('/');
+    if (!id) return answer(200, Object.entries(experiments).map(([id, { title }]) => ({ id: Number(id), title })));
+    if (!experiments[id]) return answer(404, { code: 404 });
+    const files = Object.entries(experiments[id].files);
+    if (upload) return answer(200, files[upload - 1][1]);
+    return answer(200, files.map(([real_name], i) => ({ id: i + 1, real_name })).reverse());
+  });
+}
+async function giveKey(key) {
+  await page.locator('#eln-input').fill(key);
+  await page.locator('#eln-dialog button[type=submit]').click();
+}
+const RUN_FILES = {
+  'instructions.yaml': fixture('dye_dilution.yaml'),
+  'versions.yaml': 'MEDUSA: abc123\n',
+  'graph.json': fixture('demo_layout.json'),
+  'compiled.yaml': 'metadata: {}\nstages: []\n',
+};
+const kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('medusa-demo-files')) ?? {});
+
+test('an experiment is imported from the ELN with the user\'s own key', async () => {
+  await fakeEln({ 7: { title: 'Dye run', files: RUN_FILES }, 8: { title: 'No files', files: {} } });
+  let app = await open('run');
+  await app.locator('#import-btn').click();
+  await page.locator('#eln-dialog[open]').waitFor();
+  assert.deepEqual(eln, []); // nothing is asked without a key
+  assert.equal(await page.locator('#eln-dialog a').getAttribute('href'), `${ELN}ucp.php?tab=3`);
+  await page.screenshot({ path: 'tests/output/eln-key.png' });
+  await page.locator('#eln-cancel').click();
+  assert.ok(await app.locator('#import-modal').isHidden());
+
+  await app.locator('#import-btn').click();
+  await giveKey('1-wrong');
+  await app.locator('#import-list', { hasText: 'did not accept this API key' }).waitFor();
+  await page.locator('#eln-key').click();
+  await giveKey('1-good');
+  await app.locator('#import-search').fill('d');
+
+  await app.locator('.import-item', { hasText: '8 - No files' }).click();
+  await app.locator('#import-error', { hasText: 'no program .yaml attached' }).waitFor({ timeout: 20000 });
+  assert.deepEqual(await kept(), {});
+
+  await app.locator('.import-item', { hasText: '7 - Dye run' }).click();
+  await app.locator('#import-note', { hasText: 'Imported from ELN 7' }).waitFor({ timeout: 20000 });
+  assert.equal(await app.locator('#program-select').inputValue(), 'eln7_Dye_dilution_series.yaml');
+  const files = await kept();
+  assert.deepEqual(Object.keys(files).sort(), ['graphs/eln7_demo_layout.json', 'programs/eln7_Dye_dilution_series.yaml']);
+  assert.match(files['programs/eln7_Dye_dilution_series.yaml'], /graph_layout: eln7_demo_layout\.json/);
+  assert.ok(!eln.some((path) => /uploads\/[24]\b/.test(path)), 'versions.yaml and compiled.yaml are not downloaded');
+  await app.locator('#compile-btn:enabled').click();
+  await app.locator('#steps-header', { hasText: '(15/15)' }).waitFor({ timeout: 20000 });
+
+  // Importing again reuses both files.
+  await app.locator('#import-btn').click();
+  await app.locator('.import-item', { hasText: '7 - Dye run' }).click();
+  await app.locator('#import-note', { hasText: 'already in this browser' }).waitFor({ timeout: 20000 });
+  assert.equal(Object.keys(await kept()).length, 2);
+});
+
+test('the ELN key is kept for all pages, and deleted on request', async () => {
+  await fakeEln({ 7: { title: 'Dye run', files: {} } });
+  const kept = () => page.evaluate(() => localStorage.getItem('medusa-eln-key'));
+  await open('graph');
+  await page.locator('#eln-key').click();
+  await giveKey('1-good');
+  const app = await open('program');
+  await app.locator('#eln-btn').click();
+  await app.locator('#eln-list button', { hasText: '7 - Dye run' }).waitFor();
+  assert.equal(await kept(), '1-good');
+  await page.locator('#eln-key').click();
+  await page.locator('#eln-forget').click();
+  assert.equal(await kept(), null);
+  await page.locator('#eln-key').click();
+  await giveKey('1-good');
+  await page.locator('#reset').click();
+  await page.waitForFunction(() => localStorage.getItem('medusa-eln-key') === null);
+});
+
+test('the editors upload to the ELN and open from it', async () => {
+  const experiments = { 7: { title: 'Draft', files: {} }, 8: { title: 'Already run', files: { ...RUN_FILES } } };
+  await fakeEln(experiments);
+  await seed({ ...LAYOUT, ...PROGRAM });
+  await page.evaluate(() => localStorage.setItem('medusa-eln-key', '1-good'));
+  let app = await open('program');
+  await app.waitForFunction(() => cmEditor.getValue().includes('Dye dilution series') && window.onExport);
+  await app.locator('#eln-btn').click();
+  await app.locator('#eln-list button', { hasText: '7 - Draft' }).click();
+  await page.screenshot({ path: 'tests/output/eln-dialog.png' });
+  await app.locator('#eln-push').click();
+  await app.locator('#eln-status', { hasText: 'Uploaded Dye_dilution_series.yaml and demo_layout.json to experiment 7' }).waitFor();
+  assert.deepEqual(Object.keys(experiments[7].files), ['Dye_dilution_series.yaml', 'demo_layout.json']);
+  assert.deepEqual(JSON.parse(experiments[7].files['demo_layout.json']), JSON.parse(fixture('demo_layout.json')));
+  await app.locator('#eln-list button', { hasText: '8 - Already run' }).click();
+  await app.locator('#eln-push').click();
+  await app.locator('#eln-status', { hasText: 'A run already attached graph.json and instructions.yaml' }).waitFor();
+
+  // A new browser has none of these files, and gets both.
+  await page.evaluate(() => ['files', 'last'].forEach((name) => localStorage.removeItem(`medusa-demo-${name}`)));
+  app = await open('program');
+  await app.waitForFunction(() => window.onExport);
+  await app.locator('#eln-btn').click();
+  await app.locator('#eln-list button', { hasText: '7 - Draft' }).click();
+  await app.locator('#eln-pull').click();
+  await app.waitForFunction(() => state.graphNodes.length === 21 && cmEditor.getValue().includes('Dye dilution series'), null, { timeout: 20000 });
+  await app.locator('#eln-modal').waitFor({ state: 'hidden' });
+
+  // The graph editor needs only a graph.
+  experiments[7].files = {};
+  app = await open('graph');
+  await app.waitForFunction(() => graphData.nodes.length === 27);
+  await app.locator('#eln-btn').click();
+  await app.locator('#eln-list button', { hasText: '7 - Draft' }).click();
+  await app.locator('#eln-push').click();
+  await app.locator('#eln-status', { hasText: 'Uploaded' }).waitFor();
+  assert.equal(Object.keys(experiments[7].files).length, 1);
+  await app.evaluate(() => (graphData.nodes = graphData.links = []));
+  await app.locator('#eln-pull').click();
+  await app.waitForFunction(() => graphData.nodes.length === 27, null, { timeout: 20000 });
+});
+
+test('an ELN that cannot be reached is explained', async () => {
+  eln = [];
+  await page.route(`${ELN}**`, (route) => route.abort());
+  const app = await open('run');
+  await app.locator('#import-btn').click();
+  await giveKey('1-good');
+  await app.locator('#import-list', { hasText: 'as a .eln file' }).waitFor();
+});
+
+// Laid out like elabFTW's MakeEln.php: files are stored under IDs and named in the metadata.
+function elnFile(experiments) {
+  const zip = {}, graph = [];
+  for (const [id, { title, files }] of Object.entries(experiments)) {
+    const parts = Object.entries(files).reverse().map(([name, text], i) => {
+      zip[`export/exp-${id}/file-${i}`] = strToU8(text);
+      graph.push({ '@id': `./exp-${id}/file-${i}`, '@type': 'File', name, creativeWorkStatus: 'Normal' });
+      return { '@id': `./exp-${id}/file-${i}` };
+    });
+    const url = `https://eln.ddomlab.org/experiments.php?mode=view&id=${id}`;
+    graph.push({ '@id': `./exp-${id}/`, '@type': 'Dataset', name: title, url, genre: 'experiment', hasPart: parts });
+  }
+  graph.push({ '@id': './', '@type': 'Dataset', hasPart: Object.keys(experiments).map((id) => ({ '@id': `./exp-${id}/` })) });
+  zip['export/ro-crate-metadata.json'] = strToU8(JSON.stringify({ '@graph': graph }));
+  return Buffer.from(zipSync(zip));
+}
+
+test('the top bar imports an ELN export file on every page', async () => {
+  const status = page.locator('#import-status');
+  const choose = (name, buffer) => page.locator('#import-files').setInputFiles({ name, mimeType: 'application/zip', buffer });
+  await open('graph');
+  await choose('bad.eln', Buffer.from('hello'));
+  await page.locator('#import-status', { hasText: 'not a valid .eln export' }).waitFor({ timeout: 20000 });
+  await choose('empty.eln', elnFile({ 9: { title: 'Sensor log', files: { 'pth.json': '[]' } } }));
+  await page.locator('#import-status', { hasText: 'Sensor log: This experiment has no program' }).waitFor({ timeout: 20000 });
+
+  // The linked experiment has no program, which is not worth a warning.
+  const linked = { title: 'Stock solution', files: { 'notes.txt': 'x' } };
+  await choose('run.eln', elnFile({ 7: { title: 'Dye run', files: RUN_FILES }, 9: linked }));
+  await page.locator('#import-status', { hasText: 'from “Dye run”' }).waitFor({ timeout: 20000 });
+  assert.doesNotMatch(await status.innerText(), /Could not/);
+
+  const editor = await open('program');
+  await editor.waitForFunction(() => cmEditor.getValue().includes('graph_layout: eln7_demo_layout.json') && state.graphNodes.length === 21);
+  await choose('run.eln', elnFile({ 7: { title: 'Dye run', files: RUN_FILES } }));
+  await page.locator('#import-status', { hasText: 'from “Dye run”' }).waitFor({ timeout: 20000 });
+  const app = await open('run');
+  await app.locator('#compile-btn:enabled').click();
+  await app.locator('#steps-header', { hasText: '(15/15)' }).waitFor({ timeout: 20000 });
 });
